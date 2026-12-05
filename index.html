@@ -430,6 +430,7 @@ body.locked .app{display:none}
   <button class="b" data-m="add">➕ Add Tree</button>
   <button class="b" data-m="row">Draw Line</button>
   <button class="b" id="tglLines">Line: Visible</button>
+  <button class="b" id="tglPaths" title="Walking paths in the middle of each gap between tree rows, joined at both ends">🛣 Paths: On</button>
   <button class="b" id="tglBuf">⭕ GPS Zones: Off</button>
   <span style="border-left:1px solid var(--bd);height:20px;margin:0 4px"></span>
   <label>Trees/Row <input id="n" type="number" value="20"></label>
@@ -484,7 +485,7 @@ body.locked .app{display:none}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script>
 const $=s=>document.querySelector(s);
-let S={blocks:[]}, cur=0, sel=[], mode='sel', pend=[], showLines=true, showBuf=false, isTableView=false;
+let S={blocks:[]}, cur=0, sel=[], mode='sel', pend=[], showLines=true, showPaths=true, showBuf=false, isTableView=false;
 
 /* ---------- GPS validation settings ---------- */
 const CFG={tol:10, req:true};
@@ -835,6 +836,7 @@ $('#data-table').addEventListener('change',e=>{
 function load(){
   const b=blk(); setLock(false); sel=[]; pend=[]; pl.clearLayers();
   showLines=b.showLines!==undefined?b.showLines:true; updateLineBtn();
+  showPaths=b.showPaths!==undefined?b.showPaths:true; updatePathBtn();
   if(b.view) map.setView(b.view.c,b.view.z,{animate:false});
   else if(b.trees.length) map.fitBounds(L.latLngBounds(b.trees.map(t=>[t.lat,t.lng])));
   if(b.locked) setLock(true);
@@ -865,6 +867,62 @@ function updateLineBtn(){
   $('#tglLines').classList.toggle('on',showLines);
 }
 $('#tglLines').onclick=()=>{ showLines=!showLines; blk().showLines=showLines; save(); updateLineBtn(); draw(); };
+function updatePathBtn(){
+  $('#tglPaths').textContent=showPaths?'🛣 Paths: On':'🛣 Paths: Off';
+  $('#tglPaths').classList.toggle('on',showPaths);
+}
+$('#tglPaths').onclick=()=>{ showPaths=!showPaths; blk().showPaths=showPaths; save(); updatePathBtn(); draw(); };
+
+/* ---------- Walking paths between tree rows ----------
+   Works in local metres: finds the common row direction, fits each row as a straight line,
+   puts a path halfway between each pair of neighbouring rows (extended half a tree-spacing
+   past the row ends), then joins the path ends on both sides so they form one network.
+   Gaps much wider than normal (e.g. a road between two groups of rows) get no path. */
+function rowPaths(trees){
+  const rows={}; trees.forEach(t=>{ if(isFinite(t.lat)&&isFinite(t.lng)) (rows[t.row]=rows[t.row]||[]).push(t); });
+  const RK=Object.keys(rows), R=RK.map(k=>rows[k]); if(R.length<2) return {paths:[],ends:[]};
+  const lat0=trees.reduce((a,t)=>a+t.lat,0)/trees.length, lng0=trees.reduce((a,t)=>a+t.lng,0)/trees.length;
+  const kx=111320*Math.cos(lat0*Math.PI/180), ky=110540;
+  const P=t=>[(t.lng-lng0)*kx,(t.lat-lat0)*ky], toLL=(x,y)=>[lat0+y/ky,lng0+x/kx];
+  /* common direction = average of each row's main axis (rows with 2+ trees) */
+  let dx=0,dy=0;
+  R.forEach(r=>{ if(r.length<2) return; const q=r.map(P), mx=q.reduce((a,p)=>a+p[0],0)/q.length, my=q.reduce((a,p)=>a+p[1],0)/q.length;
+    let sxx=0,syy=0,sxy=0; q.forEach(([x,y])=>{ sxx+=(x-mx)**2; syy+=(y-my)**2; sxy+=(x-mx)*(y-my); });
+    const a=0.5*Math.atan2(2*sxy,sxx-syy); let ux=Math.cos(a),uy=Math.sin(a);
+    if(dx*ux+dy*uy<0){ ux=-ux; uy=-uy; } dx+=ux*r.length; dy+=uy*r.length; });
+  const dl=Math.hypot(dx,dy); if(!dl) return {paths:[],ends:[]};
+  dx/=dl; dy/=dl; const nx=-dy, ny=dx;
+  /* each row as v = a + b*u */
+  const fit=R.map((r,ri)=>{
+    const q=r.map(P).map(([x,y])=>[x*dx+y*dy,x*nx+y*ny]).sort((p,q)=>p[0]-q[0]);
+    const n=q.length, mu=q.reduce((a,p)=>a+p[0],0)/n, mv=q.reduce((a,p)=>a+p[1],0)/n;
+    let suu=0,suv=0; q.forEach(([u,v])=>{ suu+=(u-mu)**2; suv+=(u-mu)*(v-mv); });
+    const b=n>1&&suu>0?suv/suu:0, sp=[]; for(let i=1;i<n;i++) sp.push(q[i][0]-q[i-1][0]);
+    return {row:RK[ri],a:mv-b*mu,b,mv,u0:q[0][0],u1:q[n-1][0],sp};
+  }).sort((p,q)=>p.mv-q.mv);
+  const med=a=>{ const x=a.filter(isFinite).sort((p,q)=>p-q); return x.length?x[x.length>>1]:0; };
+  const sp=med(fit.flatMap(f=>f.sp))||8, gaps=fit.slice(1).map((f,i)=>f.mv-fit[i].mv), gmed=med(gaps)||sp;
+  const paths=[];
+  for(let i=0;i<fit.length-1;i++){
+    const A=fit[i],B=fit[i+1], g=B.mv-A.mv; if(g<=0.5||g>2.2*gmed) continue;
+    const u0=Math.min(A.u0,B.u0)-sp/2, u1=Math.max(A.u1,B.u1)+sp/2;
+    const pt=u=>{ const v=((A.a+A.b*u)+(B.a+B.b*u))/2; return toLL(u*dx+v*nx,u*dy+v*ny); };
+    paths.push({i,a:pt(u0),b:pt(u1),len:u1-u0,label:'Between rows '+[A.row,B.row].sort((x,y)=>x-y).join(' and ')});
+  }
+  /* join the path ends on each side, only across neighbouring gaps */
+  const ends=[];
+  for(let k=1;k<paths.length;k++) if(paths[k].i===paths[k-1].i+1){ ends.push([paths[k-1].a,paths[k].a]); ends.push([paths[k-1].b,paths[k].b]); }
+  return {paths,ends};
+}
+function drawPaths(trees,z){
+  const {paths,ends}=rowPaths(trees); if(!paths.length) return;
+  const w=z>=19?7:z>=17?5:3, lines=paths.map(p=>[p.a,p.b]).concat(ends);
+  /* Google-Maps style: dark blue casing under a lighter blue line */
+  lines.forEach(l=>L.polyline(l,{color:'#1c56c7',weight:w+3,opacity:.95,lineCap:'round',lineJoin:'round',interactive:false}).addTo(layer));
+  lines.forEach(l=>L.polyline(l,{color:'#4b8ef7',weight:w,opacity:1,lineCap:'round',lineJoin:'round',interactive:false}).addTo(layer));
+  paths.forEach(p=>L.polyline([p.a,p.b],{opacity:0,weight:w+10,bubblingMouseEvents:true})
+    .bindTooltip(`${p.label} · ${Math.round(p.len)} m`,{sticky:true}).addTo(layer));
+}
 $('#tglBuf').onclick=()=>{
   showBuf=!showBuf;
   $('#tglBuf').textContent=showBuf?'⭕ GPS Zones: On':'⭕ GPS Zones: Off';
@@ -879,6 +937,7 @@ function draw(){
   layer.clearLayers(); rl.clearLayers();
   const b=blk(), z=map.getZoom(), rows={};
   b.trees.forEach(t=>(rows[t.row]=rows[t.row]||[]).push(t));
+  if(showPaths) drawPaths(b.trees,z);
   if(showLines) Object.values(rows).forEach(r=>{
     L.polyline(r.map(t=>[t.lat,t.lng]),{color:'#f5c400',weight:1.5,opacity:.7,interactive:false}).addTo(layer);
   });
