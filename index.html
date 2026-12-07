@@ -192,6 +192,7 @@ body.locked .app{display:none}
 #hv h3{margin:0 0 8px;font-size:14px}
 .due{color:#dc2626;font-weight:700}.soon{color:#d97706;font-weight:600}
 .hv-empty{padding:28px;text-align:center;color:var(--mut)}
+.trk-arrow i{display:block;width:0;height:0;margin:1px 0 0 1px;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:10px solid #fff;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
 /* ---- Phone layout ---- */
 .menuBtn{display:none;margin-left:auto;background:rgba(255,255,255,.1);border:0;color:#fff;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
 @media(max-width:900px){
@@ -432,6 +433,7 @@ body.locked .app{display:none}
   <button class="b" id="tglLines">Line: Visible</button>
   <button class="b" id="tglPaths" title="Walking paths in the middle of each gap between tree rows, joined at both ends">🛣 Paths: On</button>
   <button class="b" id="tglBuf">⭕ GPS Zones: Off</button>
+  <button class="b" id="tglTrack" title="Follow a person walking: GPS points are corrected onto the paths between the rows">📍 Track: Off</button>
   <span style="border-left:1px solid var(--bd);height:20px;margin:0 4px"></span>
   <label>Trees/Row <input id="n" type="number" value="20"></label>
   <label>Tree Gap (m) <input id="sp" type="number" value="9" step=".1"></label>
@@ -445,6 +447,19 @@ body.locked .app{display:none}
     <label class="b">Import CSV<input type="file" id="im" accept=".csv" hidden></label>
     <button class="b" id="cl">Clear Block</button>
   </span>
+ </div>
+
+ <div class="tl map-tools" id="trkBar" style="display:none">
+  <b>📍 Walk tracking</b>
+  <label>Device <select id="trkDev" style="width:150px"></select></label>
+  <label>Role <select id="trkRole" style="width:120px"><option value="">All roles</option><option value="S">Surveyor</option><option value="H">Harvester</option><option value="C">Collector</option><option value="T">Signal test</option><option value="M">Heatmap</option></select></label>
+  <label>From <input type="datetime-local" id="trkFrom" style="width:190px"></label>
+  <label>To <input type="datetime-local" id="trkTo" style="width:190px"></label>
+  <button class="b" id="trkLast">Latest walk</button>
+  <label title="Keep the end time at 'now' and add new points as they arrive"><input type="checkbox" id="trkLive" style="width:auto"> Live</label>
+  <label><input type="checkbox" id="trkRaw" checked style="width:auto"> Show raw GPS</label>
+  <label title="How far off your GPS usually is. Around this block it has been 8–12 m.">GPS error (m) <input type="number" id="trkSig" value="10" min="2" max="40" style="width:56px"></label>
+  <span class="h" id="trkInfo" style="flex-basis:100%"></span>
  </div>
 
  <div class="lay">
@@ -938,6 +953,7 @@ function draw(){
   const b=blk(), z=map.getZoom(), rows={};
   b.trees.forEach(t=>(rows[t.row]=rows[t.row]||[]).push(t));
   if(showPaths) drawPaths(b.trees,z);
+  const trkTop=TRK.on?drawTrack(b,z):null;
   if(showLines) Object.values(rows).forEach(r=>{
     L.polyline(r.map(t=>[t.lat,t.lng]),{color:'#f5c400',weight:1.5,opacity:.7,interactive:false}).addTo(layer);
   });
@@ -971,7 +987,229 @@ function draw(){
       });
     }
   }
+  if(trkTop) trkTop();
 }
+
+/* ---------- Walk tracking: snap noisy GPS onto the row paths ----------
+   Map matching (hidden Markov model + Viterbi, as used by navigation apps):
+   - every GPS point gets candidate positions on nearby path segments;
+   - a candidate is likely if it is close to the GPS point (GPS error ~ sigma);
+   - a move between two candidates is likely if the distance walked ALONG the paths
+     is close to the straight distance between the two GPS points, and walkable in the time;
+     so the person cannot jump sideways through a row of palms, only around the row ends;
+   - a QR scan pins the person at that tree (much smaller error).
+   The best chain of candidates over the whole walk is the corrected track. */
+let TRK={on:false, cache:null};
+const TRK_VMAX=2.2, TRK_BREAK=10*60;   /* max walking speed m/s; a gap longer than 10 min starts a new walk */
+function trkNet(trees){
+  const ok=trees.filter(t=>isFinite(t.lat)&&isFinite(t.lng)); if(ok.length<2) return null;
+  const lat0=ok.reduce((a,t)=>a+t.lat,0)/ok.length, lng0=ok.reduce((a,t)=>a+t.lng,0)/ok.length;
+  const kx=111320*Math.cos(lat0*Math.PI/180), ky=110540;
+  const xy=(la,lo)=>[(lo-lng0)*kx,(la-lat0)*ky], ll=([x,y])=>[lat0+y/ky,lng0+x/kx];
+  const {paths,ends}=rowPaths(trees); if(!paths.length) return null;
+  const nodes=[], key=new Map(), node=p=>{ const k=Math.round(p[0]*5)+','+Math.round(p[1]*5); if(!key.has(k)){ key.set(k,nodes.length); nodes.push(p); } return key.get(k); };
+  const segs=paths.map(p=>[p.a,p.b]).concat(ends).map(([a,b])=>{ const A=xy(a[0],a[1]),B=xy(b[0],b[1]); return {A,B,ia:node(A),ib:node(B),len:Math.hypot(B[0]-A[0],B[1]-A[1])}; }).filter(s=>s.len>0.1);
+  const n=nodes.length, D=[...Array(n)].map((_,i)=>[...Array(n)].map((_,j)=>i===j?0:Infinity)), NX=[...Array(n)].map((_,i)=>[...Array(n)].map((_,j)=>j));
+  segs.forEach(s=>{ if(s.len<D[s.ia][s.ib]){ D[s.ia][s.ib]=D[s.ib][s.ia]=s.len; } });
+  for(let k=0;k<n;k++) for(let i=0;i<n;i++){ const dik=D[i][k]; if(dik===Infinity) continue; for(let j=0;j<n;j++){ const v=dik+D[k][j]; if(v<D[i][j]){ D[i][j]=v; NX[i][j]=NX[i][k]; } } }
+  return {xy,ll,nodes,segs,D,NX};
+}
+function trkCands(net,P,maxD,keep=8){
+  const out=[];
+  net.segs.forEach((s,si)=>{
+    const dx=s.B[0]-s.A[0], dy=s.B[1]-s.A[1];
+    let t=((P[0]-s.A[0])*dx+(P[1]-s.A[1])*dy)/(s.len*s.len); t=Math.max(0,Math.min(1,t));
+    const q=[s.A[0]+t*dx,s.A[1]+t*dy], d=Math.hypot(P[0]-q[0],P[1]-q[1]);
+    if(d<=maxD) out.push({si,t,q,d});
+  });
+  return out.sort((a,b)=>a.d-b.d).slice(0,keep);
+}
+/* distance along the paths between two candidates, plus the node route */
+function trkRoute(net,c1,c2){
+  const s1=net.segs[c1.si], s2=net.segs[c2.si];
+  if(c1.si===c2.si) return {d:Math.abs(c1.t-c2.t)*s1.len,via:[]};
+  let best={d:Infinity,via:[]};
+  [[s1.ia,c1.t*s1.len],[s1.ib,(1-c1.t)*s1.len]].forEach(([e1,d1])=>[[s2.ia,c2.t*s2.len],[s2.ib,(1-c2.t)*s2.len]].forEach(([e2,d2])=>{
+    const d=d1+net.D[e1][e2]+d2; if(d<best.d) best={d,e1,e2};
+  }));
+  if(best.d===Infinity) return best;
+  const via=[best.e1]; let u=best.e1; while(u!==best.e2&&via.length<500){ u=net.NX[u][best.e2]; via.push(u); }
+  return {d:best.d,via};
+}
+/* Smooth the GPS points over time before snapping (constant-speed Kalman filter + RTS smoother,
+   each axis separately). A walking person moves steadily, so each point is averaged with its
+   neighbours in time; QR scans count as very accurate points. Restarts after long gaps. */
+function trkSmooth(obs,sigma){
+  const qa=0.4;   /* how quickly walking speed can change, m/s^2 */
+  const axis=k=>{
+    const n=obs.length, xs=[], Ps=[], xp=[], Pp=[]; let x=null,P=null;
+    for(let i=0;i<n;i++){
+      const o=obs[i], z=(o.A||o.P)[k], R=(o.A?4:sigma/Math.SQRT2)**2;
+      const dt=i?Math.max(0.5,o.ts-obs[i-1].ts):0;
+      if(!i||dt>TRK_BREAK){ x=[z,0]; P=[[R,0],[0,4]]; xp.push(null); Pp.push(null); xs.push(x); Ps.push(P); continue; }
+      const q=qa*qa, X=[x[0]+dt*x[1],x[1]];
+      const PP=[[P[0][0]+dt*(P[1][0]+P[0][1])+dt*dt*P[1][1]+q*dt**4/4, P[0][1]+dt*P[1][1]+q*dt**3/2],
+                [P[1][0]+dt*P[1][1]+q*dt**3/2, P[1][1]+q*dt*dt]];
+      xp.push(X); Pp.push(PP);
+      const S=PP[0][0]+R, K=[PP[0][0]/S,PP[1][0]/S], y=z-X[0];
+      x=[X[0]+K[0]*y,X[1]+K[1]*y]; P=[[(1-K[0])*PP[0][0],(1-K[0])*PP[0][1]],[PP[1][0]-K[1]*PP[0][0],PP[1][1]-K[1]*PP[0][1]]];
+      xs.push(x); Ps.push(P);
+    }
+    const out=xs.map(v=>v.slice());
+    for(let i=n-2;i>=0;i--){
+      if(!xp[i+1]) continue;
+      const dt=Math.max(0.5,obs[i+1].ts-obs[i].ts), P=Ps[i], PP=Pp[i+1];
+      const C=[P[0][0]+dt*P[0][1], P[1][0]+dt*P[1][1]];             /* P * F^T, first column only needed for position */
+      const C2=[P[0][1], P[1][1]];
+      const det=PP[0][0]*PP[1][1]-PP[0][1]*PP[1][0]; if(Math.abs(det)<1e-12) continue;
+      const inv=[[PP[1][1]/det,-PP[0][1]/det],[-PP[1][0]/det,PP[0][0]/det]];
+      /* G = P F^T PP^-1 (2x2) */
+      const PF=[[C[0],C2[0]],[C[1],C2[1]]];
+      const G=[[PF[0][0]*inv[0][0]+PF[0][1]*inv[1][0], PF[0][0]*inv[0][1]+PF[0][1]*inv[1][1]],
+               [PF[1][0]*inv[0][0]+PF[1][1]*inv[1][0], PF[1][0]*inv[0][1]+PF[1][1]*inv[1][1]]];
+      const d0=out[i+1][0]-xp[i+1][0], d1=out[i+1][1]-xp[i+1][1];
+      out[i]=[xs[i][0]+G[0][0]*d0+G[0][1]*d1, xs[i][1]+G[1][0]*d0+G[1][1]*d1];
+    }
+    return out.map(v=>v[0]);
+  };
+  const X=axis(0), Y=axis(1); obs.forEach((o,i)=>o.S=[X[i],Y[i]]);
+}
+function matchTrack(trees,fixes,sigma){
+  const net=trkNet(trees); if(!net) return null;
+  const TI=new Map(); trees.forEach(t=>[t.qr,t.id,t.rfid].filter(Boolean).forEach(k=>TI.set(up(k),t)));
+  const beta=Math.max(3,sigma*0.4), obs=fixes.map(f=>{
+    const t=f.qr_id?TI.get(up(f.qr_id)):null, g=recGPS(f);
+    const P=net.xy(g[0],g[1]), A=t?net.xy(t.lat,t.lng):null;
+    return {f,g,P,A,ts:new Date(f.created_at).getTime()/1000};
+  });
+  trkSmooth(obs,sigma);
+  const se=Math.max(3,sigma*0.6);   /* smoothed points are closer to the truth than single GPS fixes */
+  const chunks=[]; let cur=[];
+  obs.forEach(o=>{
+    /* a QR-matched tree is ~half a row gap from the path: trust it to about 4 m */
+    o.c=o.A?trkCands(net,o.A,12,6).map(c=>Object.assign(c,{e:-0.5*(c.d/4)**2})):trkCands(net,o.S,Math.max(25,3*sigma)).map(c=>Object.assign(c,{e:-0.5*(c.d/se)**2}));
+    const prev=cur[cur.length-1];
+    if(!o.c.length){ if(cur.length) chunks.push(cur); cur=[]; o.off=true; return; }
+    if(prev&&o.ts-prev.ts>TRK_BREAK){ chunks.push(cur); cur=[]; }
+    cur.push(o);
+  });
+  if(cur.length) chunks.push(cur);
+  const out={net,pts:[],routes:[],walked:0,anchors:obs.filter(o=>o.A).length,off:obs.filter(o=>o.off).length,obs};
+  chunks.forEach(ch=>{
+    /* Viterbi */
+    let sc=ch[0].c.map(c=>c.e); const back=[null], SC=[sc];
+    for(let i=1;i<ch.length;i++){
+      const a=ch[i-1], b=ch[i], dt=Math.max(1,b.ts-a.ts), dg=Math.hypot(b.S[0]-a.S[0],b.S[1]-a.S[1]);
+      const ns=[], bk=[];
+      b.c.forEach(c2=>{
+        let best=-Infinity, bi=-1;
+        a.c.forEach((c1,j)=>{
+          if(sc[j]===-Infinity) return;
+          const r=trkRoute(net,c1,c2); if(r.d===Infinity) return;
+          let tr=-Math.abs(r.d-dg)/beta; const vmax=TRK_VMAX*dt+sigma; if(r.d>vmax) tr-=(r.d-vmax)/2;
+          const v=sc[j]+tr; if(v>best){ best=v; bi=j; }
+        });
+        ns.push(best+c2.e); bk.push(bi);
+      });
+      if(ns.every(v=>v===-Infinity)){ /* cannot connect: restart here */ sc=b.c.map(c=>c.e); back.push(null); SC.push(sc); ch[i].restart=true; continue; }
+      sc=ns; back.push(bk); SC.push(sc);
+    }
+    const amax=a=>a.indexOf(Math.max(...a)); let k=amax(SC[ch.length-1]); const pick=[];
+    for(let i=ch.length-1;i>=0;i--){ pick[i]=k; if(i>0) k=ch[i].restart?amax(SC[i-1]):back[i][k]; }
+    /* build output */
+    let line=[];
+    ch.forEach((o,i)=>{
+      const c=o.c[pick[i]]; const q=net.ll(c.q);
+      out.pts.push({f:o.f,raw:o.g,q,shift:Math.hypot(o.P[0]-c.q[0],o.P[1]-c.q[1]),anchor:!!o.A,ts:o.ts});
+      if(i>0&&!o.restart){
+        const p=ch[i-1].c[pick[i-1]], r=trkRoute(net,p,c);
+        if(r.d!==Infinity){ r.via.forEach(n=>line.push(net.ll(net.nodes[n]))); out.walked+=r.d; }
+      } else if(line.length){ out.routes.push(line); line=[]; }
+      line.push(q);
+    });
+    if(line.length) out.routes.push(line);
+  });
+  return out;
+}
+/* ----- choosing the GPS points to track ----- */
+const trkPool=()=>{ const m=new Map(); [ALL,TST||[],typeof HMS!=='undefined'?HMS:[]].forEach(a=>a.forEach(x=>m.set(x.id,x))); return [...m.values()]; };
+const trkDevKey=x=>x.node_id&&String(x.node_id).trim()?String(x.node_id).trim():'∅';
+function trkNear(b){
+  const T=b.trees.filter(t=>isFinite(t.lat)); if(!T.length) return ()=>false;
+  const la=T.map(t=>t.lat), lo=T.map(t=>t.lng), p=0.0005, a1=Math.min(...la)-p, a2=Math.max(...la)+p, o1=Math.min(...lo)-p, o2=Math.max(...lo)+p;
+  return x=>{ const g=recGPS(x); return !!g&&g[0]>=a1&&g[0]<=a2&&g[1]>=o1&&g[1]<=o2; };
+}
+const toLocalDT=ms=>{ const d=new Date(ms); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
+function trkFill(b){
+  const near=trkNear(b), pool=trkPool().filter(near), sel=$('#trkDev'), v=sel.value;
+  const devs=[...new Set(pool.map(trkDevKey))].sort();
+  sel.innerHTML='<option value="*">All devices</option>'+devs.map(d=>`<option value="${esc(d)}">${d==='∅'?'No device ID (app)':esc(d)}</option>`).join('');
+  sel.value=devs.includes(v)||v==='*'?v:(devs.length===1?devs[0]:'*');
+  return pool;
+}
+function trkLatest(b){
+  const pool=trkFill(b).filter(trkFilt(false)).map(x=>new Date(x.created_at).getTime()).sort((a,c)=>a-c);
+  if(!pool.length){ toast('No GPS points near this block for that device/role yet.','warn'); return; }
+  /* the latest walk = go back from the newest point until there is a 10-minute gap */
+  let i=pool.length-1; while(i>0&&pool[i]-pool[i-1]<=TRK_BREAK*1000) i--;
+  $('#trkFrom').value=toLocalDT(pool[i]-60000); $('#trkTo').value=toLocalDT(pool[pool.length-1]+60000);
+}
+function trkFilt(useTime=true){
+  const dev=$('#trkDev').value, role=$('#trkRole').value;
+  const f=useTime&&$('#trkFrom').value?new Date($('#trkFrom').value).getTime():-Infinity;
+  const t=$('#trkLive').checked?Infinity:useTime&&$('#trkTo').value?new Date($('#trkTo').value).getTime()+59999:Infinity;
+  return x=>{ const ts=new Date(x.created_at).getTime(); return (dev==='*'||trkDevKey(x)===dev)&&(!role||roleOf(x)===role)&&ts>=f&&ts<=t; };
+}
+function drawTrack(b,z){
+  const near=trkNear(b), fixes=trkPool().filter(x=>near(x)&&trkFilt()(x)).sort((a,c)=>new Date(a.created_at)-new Date(c.created_at));
+  const sigma=Math.max(2,+$('#trkSig').value||10);
+  const ck=b.name+'|'+b.trees.length+'|'+sigma+'|'+fixes.map(x=>x.id).join(',');
+  const M=TRK.cache&&TRK.cache.k===ck?TRK.cache.m:(fixes.length?matchTrack(b.trees,fixes,sigma):null);
+  TRK.cache={k:ck,m:M};
+  const info=$('#trkInfo');
+  if(!fixes.length){ info.textContent='No GPS points in this time range near this block. Try "Latest walk".'; return null; }
+  if(!M){ info.textContent='Need at least two rows of trees in this block to build the paths.'; return null; }
+  const sh=M.pts.map(p=>p.shift), avg=sh.length?sh.reduce((a,c)=>a+c,0)/sh.length:0;
+  info.textContent=`${fixes.length} GPS point(s)`+(M.anchors?` · ${M.anchors} QR scan(s) used as anchors`:'')+` · walked ≈ ${Math.round(M.walked)} m along the paths · average correction ${avg.toFixed(1)} m`
+    +(M.off?` · ${M.off} point(s) too far from any path were ignored`:'')
+    +(fixes.length>1?` · ${(()=>{ const ts=fixes.map(x=>new Date(x.created_at).getTime()); const g=[]; for(let i=1;i<ts.length;i++) g.push((ts[i]-ts[i-1])/1000); g.sort((a,c)=>a-c); return 'a point every ~'+Math.round(g[g.length>>1])+' s'; })()}`:'');
+  const w=z>=19?6:z>=17?4:3;
+  if($('#trkRaw').checked){
+    M.pts.forEach(p=>{
+      L.polyline([p.raw,p.q],{color:'#475569',weight:1,dashArray:'2 4',opacity:.8,interactive:false}).addTo(layer);
+      L.circleMarker(p.raw,{radius:3.5,color:p.anchor?'#0f172a':'#475569',weight:p.anchor?2:1,fillColor:'#94a3b8',fillOpacity:.85})
+        .bindTooltip(`${new Date(p.ts*1000).toLocaleTimeString()} · ${ROLE_N[roleOf(p.f)]||p.f.user_type||''}${p.f.qr_id?' · QR '+esc(p.f.qr_id):''} · moved ${p.shift.toFixed(1)} m onto the path`).addTo(layer);
+    });
+  }
+  M.routes.forEach(r=>{
+    if(r.length<2) return;
+    L.polyline(r,{color:'#ffffff',weight:w+4,opacity:.95,lineJoin:'round',lineCap:'round',interactive:false}).addTo(layer);
+    L.polyline(r,{color:'#f97316',weight:w,opacity:1,lineJoin:'round',lineCap:'round',interactive:false}).addTo(layer);
+    /* direction arrows every ~12 m */
+    let acc=0;
+    for(let i=1;i<r.length;i++){
+      const a=r[i-1], c=r[i], d=hav(a[0],a[1],c[0],c[1]); if(d<0.01) continue;
+      const brg=Math.atan2((c[1]-a[1])*Math.cos(a[0]*Math.PI/180),c[0]-a[0])*180/Math.PI;
+      for(let s=12-acc;s<d;s+=12){ const f=s/d;
+        L.marker([a[0]+(c[0]-a[0])*f,a[1]+(c[1]-a[1])*f],{interactive:false,keyboard:false,icon:L.divIcon({className:'trk-arrow',iconSize:[12,12],html:`<i style="transform:rotate(${brg}deg)"></i>`})}).addTo(layer); }
+      acc=(acc+d)%12;
+    }
+  });
+  /* the person's latest position goes on top of the trees */
+  const last=M.pts[M.pts.length-1];
+  return ()=>{ if(!last) return;
+    L.circleMarker(last.q,{radius:13,stroke:false,fillColor:'#1a73e8',fillOpacity:.18,interactive:false}).addTo(rl);
+    L.circleMarker(last.q,{radius:7,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1})
+      .bindTooltip(`Last position · ${new Date(last.ts*1000).toLocaleString()}`).addTo(rl); };
+}
+function updateTrackBtn(){ $('#tglTrack').textContent=TRK.on?'📍 Track: On':'📍 Track: Off'; $('#tglTrack').classList.toggle('on',TRK.on); $('#trkBar').style.display=TRK.on?'':'none'; }
+$('#tglTrack').onclick=()=>{
+  TRK.on=!TRK.on; updateTrackBtn();
+  if(TRK.on){ trkFill(blk()); if(!$('#trkFrom').value) trkLatest(blk()); }
+  draw();
+};
+$('#trkLast').onclick=()=>{ $('#trkLive').checked=false; trkLatest(blk()); draw(); };
+['#trkDev','#trkRole','#trkFrom','#trkTo','#trkLive','#trkRaw','#trkSig'].forEach(id=>$(id).addEventListener('change',()=>{ if(id==='#trkDev'||id==='#trkRole') trkLatest(blk()); draw(); }));
 
 /* ---------- Map click ---------- */
 map.on('click',e=>{
