@@ -195,6 +195,15 @@ body.locked .app{display:none}
 .trk-arrow i{display:block;width:0;height:0;margin:1px 0 0 1px;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:10px solid #fff;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
 .rt-pin span{display:inline-block;transform:translate(-50%,-150%);color:#fff;font:700 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .rt-arrow i{border-bottom-color:#e8f0fe}
+/* ---- Selected tree + save feedback ---- */
+.selpulse{pointer-events:none}
+.selpulse i{display:block;width:100%;height:100%;border-radius:50%;background:rgba(0,229,255,.35);box-shadow:0 0 0 2px #00e5ff;animation:selp 1.4s ease-out infinite}
+@keyframes selp{0%{transform:scale(.55);opacity:1}100%{transform:scale(1.35);opacity:0}}
+.leaflet-tooltip.nl.nlsel{background:#00e5ff!important;color:#00323a!important;border-radius:99px;font-weight:800;box-shadow:0 0 0 2px #fff}
+#side input.ffill{border-left:3px solid #22c55e}
+#side input.fsaved,#data-table input.fsaved{border-color:#22c55e!important;background:rgba(34,197,94,.18)!important;transition:background .2s}
+.b.svok{background:#16a34a!important;border-color:#16a34a!important;color:#fff!important}
+.svnote{background:rgba(34,197,94,.15);color:#15803d;border-radius:6px;padding:5px 8px;font-size:12.5px;font-weight:600;margin:0 0 8px}
 /* ---- Phone layout ---- */
 .menuBtn{display:none;margin-left:auto;background:rgba(255,255,255,.1);border:0;color:#fff;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
 @media(max-width:900px){
@@ -845,7 +854,8 @@ $('#data-table').addEventListener('change',e=>{
     pushHist();
     const no=+e.target.dataset.no, f=e.target.dataset.f, val=e.target.value.trim();
     const t=blk().trees.find(x=>x.no===no);
-    if(t){ t[f]=f==='rfid'?val.toUpperCase():val; save(); msg(`Auto-saved Tree #${no} ${f.toUpperCase()}`); }
+    if(t){ t[f]=f==='rfid'?val.toUpperCase():val; save(); msg(`Auto-saved Tree #${no} ${f.toUpperCase()}`);
+      const i=e.target; i.classList.add('fsaved'); setTimeout(()=>i.classList.remove('fsaved'),1600); }
   }
 });
 
@@ -1065,16 +1075,23 @@ function draw(){
     const s=sel.includes(t.no), on=passF(t), st=stageOf(t);
     if(showBuf&&on) L.circle([t.lat,t.lng],{radius:CFG.tol,color:s?'#0ea5e9':'#22c55e',weight:1,fillColor:s?'#0ea5e9':'#22c55e',fillOpacity:.15,interactive:false}).addTo(layer);
     const m=L.circleMarker([t.lat,t.lng],{
-      radius:on?(z>=20?8:z>=19?5:3.5):2.5,
-      color:!on?'#999':s?'#000':st?'#111':t.id?'#14532d':'#b45309',
-      weight:s?3:1.5, opacity:on?1:.25,
+      radius:(on?(z>=20?8:z>=19?5:3.5):2.5)+(s?3:0),
+      color:!on?'#999':s?'#00e5ff':st?'#111':t.id?'#14532d':'#b45309',
+      weight:s?3.5:1.5, opacity:on?1:.25,
       fillColor:st?st.c:'#f3f4f6', fillOpacity:on?.95:.12,
       interactive:on, bubblingMouseEvents:false
     }).addTo(layer);
     if(on){
       m.on('click',()=>{ if(mode=='sel'||mode=='add'){ sel=[t.no]; draw(); side(); } });
       if(st) m.bindTooltip(`#${t.no} · ${st.l}`,{direction:'top'});
-      if(z>=20) m.bindTooltip(String(t.no),{permanent:true,direction:'center',className:'nl'});
+      if(z>=20) m.bindTooltip(String(t.no),{permanent:true,direction:'center',className:s?'nl nlsel':'nl'});
+    }
+    /* selected tree: white edge + pulsing cyan glow on top, so it is easy to find */
+    if(s&&sel.length<=30){
+      const r=(on?(z>=20?8:z>=19?5:3.5):2.5)+3;
+      L.circleMarker([t.lat,t.lng],{radius:r+3,color:'#fff',weight:2,fill:false,interactive:false}).addTo(rl);
+      const d=Math.max(34,r*5);
+      L.marker([t.lat,t.lng],{interactive:false,keyboard:false,icon:L.divIcon({className:'selpulse',iconSize:[d,d],html:'<i></i>'})}).addTo(rl);
     }
   });
   /* show where the uploads claimed to be for the selected tree */
@@ -1422,7 +1439,8 @@ function side(){
   const t=b.trees.find(x=>x.no==sel[0]);
   if(!t){ sel=[]; return side(); }
   const rd=b.reads.filter(r=>r.no==t.no).slice(-4).map(r=>r.role+' '+r.n).join(', ')||'none';
-  el.innerHTML=`<h3>Tree #${t.no}</h3>
+  const note=side.saved&&side.saved.to===t.no?`<div class="svnote">✓ Tree #${side.saved.from} saved</div>`:''; side.saved=null;
+  el.innerHTML=`${note}<h3>Tree #${t.no}</h3>
   <p class="h">Row ${t.row}, Column ${t.pos}${elevTxt(t)}</p>
   <button class="b" id="getGpsLocal" style="margin-bottom:12px;width:100%;justify-content:center">📍 Snap to My Location (GPS)</button>
   <label>Tree ID <input id="eid" value="${esc(t.id)}" placeholder="${b.code}-${String(t.no).padStart(4,'0')}"></label>
@@ -1441,13 +1459,19 @@ function side(){
   </div>
   <p class="h">Recent: ${rd}</p>${rfBox(t)}`;
   $('#getGpsLocal').onclick=handleGpsSnap;
-  const sv=nx=>{
+  const F=['#eid','#erf','#eqr'];
+  F.forEach(id=>{ const i=$(id); i.classList.toggle('ffill',!!i.value.trim());
+    i.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); sv(0); } }); });
+  function sv(nx){
     pushHist();
     t.id=$('#eid').value.trim(); t.rfid=$('#erf').value.trim().toUpperCase(); t.qr=$('#eqr').value.trim();
     save();
-    if(nx){ const n=b.trees.find(x=>x.no==t.no+1); if(n){ sel=[n.no]; if(!b.locked) map.panInside([n.lat,n.lng],{padding:[80,80]}); } }
+    if(nx){ const n=b.trees.find(x=>x.no==t.no+1); if(n){ sel=[n.no]; side.saved={from:t.no,to:n.no}; if(!b.locked) map.panInside([n.lat,n.lng],{padding:[80,80]}); draw(); side(); setTimeout(()=>$('#eid')&&$('#eid').focus(),30); return; } }
     draw(); side();
-  };
+    /* show that it was saved: boxes flash green, button says Saved */
+    F.forEach(id=>$(id).classList.add('fsaved')); const btn=$('#sv'); btn.textContent='✓ Saved'; btn.classList.add('svok');
+    setTimeout(()=>{ F.forEach(id=>$(id)&&$(id).classList.remove('fsaved')); if($('#sv')===btn){ btn.textContent='Save'; btn.classList.remove('svok'); } },1600);
+  }
   $('#sv').onclick=()=>sv(0); $('#sn').onclick=()=>sv(1);
   $('#dt').onclick=()=>{ pushHist(); b.trees=b.trees.filter(x=>x!=t); sel=[]; save(); draw(); side(); };
   $('#ar').onclick=()=>{ pushHist(); b.reads.push({no:t.no,role:$('#rr').value,n:+$('#rn').value||0,ts:Date.now()}); save(); side(); msg('Bunch reading recorded!'); };
