@@ -193,6 +193,8 @@ body.locked .app{display:none}
 .due{color:#dc2626;font-weight:700}.soon{color:#d97706;font-weight:600}
 .hv-empty{padding:28px;text-align:center;color:var(--mut)}
 .trk-arrow i{display:block;width:0;height:0;margin:1px 0 0 1px;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:10px solid #fff;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
+.rt-pin span{display:inline-block;transform:translate(-50%,-150%);color:#fff;font:700 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.rt-arrow i{border-bottom-color:#e8f0fe}
 /* ---- Phone layout ---- */
 .menuBtn{display:none;margin-left:auto;background:rgba(255,255,255,.1);border:0;color:#fff;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
 @media(max-width:900px){
@@ -431,7 +433,7 @@ body.locked .app{display:none}
   <button class="b" data-m="add">➕ Add Tree</button>
   <button class="b" data-m="row">Draw Line</button>
   <button class="b" id="tglLines">Line: Visible</button>
-  <button class="b" id="tglPaths" title="Walking paths in the middle of each gap between tree rows, joined at both ends">🛣 Paths: On</button>
+  <button class="b" id="tglPaths" title="One walking route from tree 1 to the last tree, zig-zagging lane by lane between the rows">🛣 Route: On</button>
   <button class="b" id="tglBuf">⭕ GPS Zones: Off</button>
   <button class="b" id="tglTrack" title="Follow a person walking: GPS points are corrected onto the paths between the rows">📍 Track: Off</button>
   <span style="border-left:1px solid var(--bd);height:20px;margin:0 4px"></span>
@@ -883,7 +885,7 @@ function updateLineBtn(){
 }
 $('#tglLines').onclick=()=>{ showLines=!showLines; blk().showLines=showLines; save(); updateLineBtn(); draw(); };
 function updatePathBtn(){
-  $('#tglPaths').textContent=showPaths?'🛣 Paths: On':'🛣 Paths: Off';
+  $('#tglPaths').textContent=showPaths?'🛣 Route: On':'🛣 Route: Off';
   $('#tglPaths').classList.toggle('on',showPaths);
 }
 $('#tglPaths').onclick=()=>{ showPaths=!showPaths; blk().showPaths=showPaths; save(); updatePathBtn(); draw(); };
@@ -985,30 +987,60 @@ function rowPathsCompute(trees){
     const lab=[A.row,B.row].map(String).sort((x,y)=>parseFloat(x)-parseFloat(y)||x.localeCompare(y));
     paths.push({i,pts,gap,a:pts[0],b:pts[pts.length-1],len,label:'Between rows '+lab.join(' and ')});
   }
-  /* join path ends with the neighbouring path's end when they are close */
-  const ends=[], maxJoin=3*sp, dm=(p,q)=>hav(p[0],p[1],q[0],q[1]);
-  for(let k=1;k<paths.length;k++) if(paths[k].i===paths[k-1].i+1){
-    if(dm(paths[k-1].a,paths[k].a)<=maxJoin) ends.push([paths[k-1].a,paths[k].a]);
-    if(dm(paths[k-1].b,paths[k].b)<=maxJoin) ends.push([paths[k-1].b,paths[k].b]);
+  /* ONE route: start at the lane next to the lowest tree number, walk it to the far end,
+     turn into the next lane at that end, walk back, and so on in row order (zig-zag).
+     Each lane is joined only to the next lane, alternating sides, so it is a single path
+     from START to END. */
+  const byNo=trees.filter(t=>isFinite(+t.no)).sort((a,b)=>a.no-b.no), t1=byNo[0], tN=byNo[byNo.length-1];
+  const rowIdx=t=>R.findIndex(r=>String(r.row)===String(t.row)||String(r.row).replace(/[ab]$/,'')===String(t.row));
+  let order=paths.slice();
+  if(t1&&rowIdx(t1)>(R.length-1)/2) order.reverse();
+  const route={pts:[],type:[],lanes:[],len:0,start:t1,end:tN};
+  if(order.length){
+    const d=(p,t)=>hav(p[0],p[1],t.lat,t.lng);
+    let fwd=t1?d(order[0].a,t1)<=d(order[0].b,t1):true;
+    order.forEach((p,k)=>{
+      const P=fwd?p.pts:p.pts.slice().reverse(), G=fwd?p.gap:p.gap.slice().reverse();
+      if(route.pts.length){ route.type.push('turn'); }
+      const i0=route.pts.length; route.pts.push(...P); G.forEach(g=>route.type.push(g?'gap':'lane'));
+      route.lanes.push({n:k+1,label:p.label,from:i0,to:route.pts.length-1,len:p.len});
+      fwd=!fwd;
+    });
+    for(let k=1;k<route.pts.length;k++) route.len+=hav(route.pts[k-1][0],route.pts[k-1][1],route.pts[k][0],route.pts[k][1]);
   }
-  return {paths,ends,issues,sp,gmed};
+  return {paths,ends:[],route,issues,sp,gmed};
 }
 function drawPaths(trees,z){
-  const {paths,ends}=rowPaths(trees); if(!paths.length) return;
+  const {paths,route}=rowPaths(trees); if(!paths.length||route.pts.length<2) return;
   /* drawn to scale: about 1.8 m wide on the ground */
-  const lat=paths[0].a[0], mpp=156543.03*Math.cos(lat*Math.PI/180)/Math.pow(2,z);
+  const P=route.pts, lat=P[0][0], mpp=156543.03*Math.cos(lat*Math.PI/180)/Math.pow(2,z);
   const w=Math.max(2,Math.min(12,1.8/mpp)), cw=w+2;
-  const solid=[], dashed=[];
-  paths.forEach(p=>{ let run=[p.pts[0]], g=p.gap[0];
-    for(let k=1;k<p.pts.length;k++){ if(p.gap[k-1]!==g){ (g?dashed:solid).push(run); run=[p.pts[k-1]]; g=p.gap[k-1]; } run.push(p.pts[k]); }
-    (g?dashed:solid).push(run); });
-  /* Google-Maps style: dark blue edge under a lighter blue line; open areas dashed */
-  solid.concat(ends).forEach(l=>L.polyline(l,{color:'#1c56c7',weight:cw,opacity:.9,lineCap:'round',lineJoin:'round',interactive:false}).addTo(layer));
+  /* split the route into solid parts and dashed parts (open areas with no trees nearby) */
+  const solid=[], dashed=[]; let run=[P[0]], dsh=route.type[0]==='gap';
+  for(let k=1;k<P.length;k++){ const g=route.type[k-1]==='gap'; if(g!==dsh){ (dsh?dashed:solid).push(run); run=[P[k-1]]; dsh=g; } run.push(P[k]); }
+  (dsh?dashed:solid).push(run);
+  /* Google-Maps style: dark blue edge under a lighter blue line */
+  solid.forEach(l=>L.polyline(l,{color:'#1c56c7',weight:cw,opacity:.9,lineCap:'round',lineJoin:'round',interactive:false}).addTo(layer));
   solid.forEach(l=>L.polyline(l,{color:'#4b8ef7',weight:w,opacity:1,lineCap:'round',lineJoin:'round',interactive:false}).addTo(layer));
-  ends.forEach(l=>L.polyline(l,{color:'#7fb0fa',weight:Math.max(1.5,w*0.7),opacity:1,lineCap:'round',interactive:false}).addTo(layer));
   dashed.forEach(l=>L.polyline(l,{color:'#4b8ef7',weight:Math.max(1.5,w*0.8),opacity:.9,dashArray:`${Math.max(3,w)} ${Math.max(5,w*1.8)}`,interactive:false}).addTo(layer));
-  paths.forEach(p=>L.polyline(p.pts,{opacity:0,weight:w+10,bubblingMouseEvents:true})
-    .bindTooltip(`${p.label} · ${Math.round(p.len)} m`+(p.gap.some(Boolean)?' (dashed part: no trees nearby)':''),{sticky:true}).addTo(layer));
+  /* direction arrows every ~30 m */
+  let acc=0;
+  for(let i=1;i<P.length;i++){
+    const a=P[i-1], c=P[i], d=hav(a[0],a[1],c[0],c[1]); if(d<0.01) continue;
+    const brg=Math.atan2((c[1]-a[1])*Math.cos(a[0]*Math.PI/180),c[0]-a[0])*180/Math.PI;
+    for(let s=30-acc;s<d;s+=30){ const f=s/d;
+      L.marker([a[0]+(c[0]-a[0])*f,a[1]+(c[1]-a[1])*f],{interactive:false,keyboard:false,icon:L.divIcon({className:'trk-arrow rt-arrow',iconSize:[12,12],html:`<i style="transform:rotate(${brg}deg)"></i>`})}).addTo(layer); }
+    acc=(acc+d)%30;
+  }
+  /* hover a lane to see where you are on the route */
+  route.lanes.forEach(l=>L.polyline(P.slice(l.from,l.to+1),{opacity:0,weight:w+10,bubblingMouseEvents:true})
+    .bindTooltip(`Lane ${l.n} of ${route.lanes.length} · ${l.label} · ${Math.round(l.len)} m`,{sticky:true}).addTo(layer));
+  /* START and END */
+  const pin=(p,txt,col)=>L.marker(p,{keyboard:false,icon:L.divIcon({className:'rt-pin',iconSize:null,html:`<span style="background:${col}">${txt}</span>`})}).addTo(layer);
+  pin(P[0],'START'+(route.start?` · tree ${route.start.no}`:''),'#16a34a');
+  pin(P[P.length-1],'END'+(route.end?` · tree ${route.end.no}`:''),'#dc2626');
+  L.circleMarker(P[0],{radius:Math.max(4,w*0.9),color:'#fff',weight:2,fillColor:'#16a34a',fillOpacity:1,interactive:false}).addTo(layer);
+  L.circleMarker(P[P.length-1],{radius:Math.max(4,w*0.9),color:'#fff',weight:2,fillColor:'#dc2626',fillOpacity:1,interactive:false}).addTo(layer);
 }
 $('#tglBuf').onclick=()=>{
   showBuf=!showBuf;
@@ -1078,9 +1110,9 @@ function trkNet(trees){
   const lat0=ok.reduce((a,t)=>a+t.lat,0)/ok.length, lng0=ok.reduce((a,t)=>a+t.lng,0)/ok.length;
   const kx=111320*Math.cos(lat0*Math.PI/180), ky=110540;
   const xy=(la,lo)=>[(lo-lng0)*kx,(la-lat0)*ky], ll=([x,y])=>[lat0+y/ky,lng0+x/kx];
-  const {paths,ends}=rowPaths(trees); if(!paths.length) return null;
+  const {paths,route}=rowPaths(trees); if(!paths.length||route.pts.length<2) return null;
   const nodes=[], key=new Map(), node=p=>{ const k=Math.round(p[0]*5)+','+Math.round(p[1]*5); if(!key.has(k)){ key.set(k,nodes.length); nodes.push(p); } return key.get(k); };
-  const segs=paths.flatMap(p=>p.pts.slice(1).map((q,k)=>[p.pts[k],q])).concat(ends).map(([a,b])=>{ const A=xy(a[0],a[1]),B=xy(b[0],b[1]); return {A,B,ia:node(A),ib:node(B),len:Math.hypot(B[0]-A[0],B[1]-A[1])}; }).filter(s=>s.len>0.1);
+  const segs=route.pts.slice(1).map((q,k)=>[route.pts[k],q]).map(([a,b])=>{ const A=xy(a[0],a[1]),B=xy(b[0],b[1]); return {A,B,ia:node(A),ib:node(B),len:Math.hypot(B[0]-A[0],B[1]-A[1])}; }).filter(s=>s.len>0.1);
   /* shortest routes along the paths, worked out per start point only when needed (Dijkstra) */
   const n=nodes.length, adj=[...Array(n)].map(()=>[]);
   segs.forEach(s=>{ adj[s.ia].push([s.ib,s.len]); adj[s.ib].push([s.ia,s.len]); });
