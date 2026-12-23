@@ -3024,6 +3024,12 @@ window.alert=m=>toast(m,'err',7000);
    The whole dashboard is staff-only: nothing is loaded until a
    signed-in account on the staff list is confirmed.
    ============================================================ */
+/* ===== SIGN-IN SWITCH =====
+   false = no sign-in screen: the dashboard opens for anyone with the link and editing works
+           without signing in (as before the login upgrade).
+   true  = staff-only: sign-in screen first; only emails in the Supabase "staff" table get in.
+   NOTE: do not run supabase/lock_access.sql while this is false, or the dashboard will show no data. */
+const REQUIRE_LOGIN=false;
 const AUTH_HASH=location.hash;
 const sb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 let SESSION=null, STAFF=null, AM_MODE='in', STARTED=false, NEED_PW=/type=(invite|recovery)/.test(AUTH_HASH);
@@ -3053,6 +3059,11 @@ function openAuth(mode,note){
   if(form) setTimeout(()=>(mode==='setpw'?$('#amPass'):$('#amEmail')).focus(),50);
 }
 function applyAccess(){
+  if(!REQUIRE_LOGIN){
+    $('#authModal').classList.remove('on','gate'); document.body.classList.remove('locked');
+    const box=$('#authBox'); if(box) box.style.display='none';
+    startData(); return;
+  }
   if(!sb){ document.body.classList.add('locked'); openAuth('offline'); return; }
   if(NEED_PW&&SESSION){ document.body.classList.add('locked'); if(AM_MODE!=='setpw') openAuth('setpw'); return; }
   if(!SESSION){ document.body.classList.add('locked'); if(AM_MODE!=='in'&&AM_MODE!=='forgot'||!$('#authModal').classList.contains('on')) openAuth('in'); return; }
@@ -3097,7 +3108,7 @@ if(sb){
 const _fetch=window.fetch.bind(window); let _nagAt=0;
 window.fetch=(u,o)=>{
   const m=String((o&&o.method)||'GET').toUpperCase(), url=typeof u==='string'?u:(u&&u.url)||'';
-  if(url.startsWith(SB_URL+'/rest/v1/')&&!url.includes('/rest/v1/rpc/')&&m!=='GET'&&m!=='HEAD'&&STAFF!==true){
+  if(url.startsWith(SB_URL+'/rest/v1/')&&!url.includes('/rest/v1/rpc/')&&m!=='GET'&&m!=='HEAD'&&REQUIRE_LOGIN&&STAFF!==true){
     if(Date.now()-_nagAt>15000){ _nagAt=Date.now(); toast('Changes are not saved: you are not signed in as staff.','warn',8000); }
     return Promise.reject(new Error('sign in as staff to save changes'));
   }
