@@ -153,13 +153,71 @@ aside h3{margin-top:0}
 .hmcg input{font:inherit;padding:6px 8px;border:1px solid var(--bd);border-radius:7px;background:var(--inp);color:var(--tx);width:100%;margin-top:2px}
 #hm input[type=range]{width:90px;padding:0}
 .foot{margin-top:auto;padding:14px 0 6px;border-top:1px solid var(--bd);display:flex;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;font-size:12px;color:var(--mut)}
+/* ---- Toasts ---- */
+#toasts{position:fixed;right:16px;bottom:16px;z-index:5000;display:flex;flex-direction:column;gap:8px;max-width:min(380px,calc(100vw - 32px))}
+.toast{background:var(--panel);color:var(--tx);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:10px;padding:10px 34px 10px 12px;box-shadow:var(--sh);font-size:13px;position:relative;animation:tin .18s ease-out;white-space:pre-line}
+.toast.err{border-left-color:#ef4444}.toast.warn{border-left-color:#f59e0b}
+.toast button{position:absolute;top:6px;right:6px;border:0;background:none;color:var(--mut);cursor:pointer;font-size:15px;line-height:1}
+@keyframes tin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* ---- Sign-in ---- */
+.auth{margin-top:12px;padding:10px;border:1px solid rgba(255,255,255,.12);border-radius:10px;font-size:12px}
+.auth small{display:block;text-transform:uppercase;letter-spacing:.8px;opacity:.7;margin-bottom:4px}
+.auth .who{color:#fff;font-weight:600;word-break:break-all}
+.auth .ro{color:#fbbf24}
+.modal{position:fixed;inset:0;z-index:4500;background:rgba(5,12,10,.55);display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.modal .card{width:min(380px,100%);padding:20px}
+.modal h3{margin:0 0 4px}.modal p{margin:0 0 12px;color:var(--mut);font-size:13px}
+.modal label{display:block;font-size:12px;color:var(--mut);margin-top:8px}
+.modal input{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--inp);color:var(--tx);margin-top:3px}
+.modal .r{justify-content:space-between;align-items:center;margin-top:14px}
+.modal .lnk{background:none;border:0;color:var(--ac);cursor:pointer;font:inherit;font-size:12.5px;padding:0}
+.modal .er{color:#ef4444;font-size:12.5px;min-height:16px;margin-top:8px}
+body.locked .app{display:none}
+.modal.gate{background:var(--bg)}
+.modal .gbrand{display:none;align-items:center;gap:10px;margin-bottom:14px}
+.modal.gate .gbrand{display:flex}
+.modal .gbrand img{width:42px;height:42px;object-fit:contain}
+.modal .gbrand b{display:block;font-size:16px}.modal .gbrand span{font-size:12px;color:var(--mut)}
+.modal.gate #amCancel{display:none}
+#amNote{display:none;font-size:13px;margin-top:6px}
+/* ---- Device health ---- */
+.st{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px}
+.st i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.st.on i{background:#22c55e}.st.idle i{background:#f59e0b}.st.off i{background:#ef4444}.st.na i{background:#94a3b8}
+.hsum{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.hsum span{background:var(--soft);border-radius:99px;padding:3px 10px;font-size:12px}
+/* ---- Harvest page ---- */
+.hv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:14px;margin-bottom:14px}
+#hv h3{margin:0 0 8px;font-size:14px}
+.due{color:#dc2626;font-weight:700}.soon{color:#d97706;font-weight:600}
+.hv-empty{padding:28px;text-align:center;color:var(--mut)}
+.trk-arrow i{display:block;width:0;height:0;margin:1px 0 0 1px;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:10px solid #fff;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
+.rt-pin span{display:inline-block;transform:translate(-50%,-150%);color:#fff;font:700 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.rt-arrow i{border-bottom-color:#e8f0fe}
+/* ---- Phone layout ---- */
+.menuBtn{display:none;margin-left:auto;background:rgba(255,255,255,.1);border:0;color:#fff;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+@media(max-width:900px){
+  .rail{padding:10px 12px;gap:4px;z-index:1500;position:sticky;top:0}
+  .brand{margin:0;width:100%}.brand .icon{width:34px;height:34px}
+  .menuBtn{display:block}
+  .rail>:not(.brand){display:none}
+  .rail.open>:not(.brand){display:block;width:100%}
+  .rail.open>.nv{display:block}
+  .top h2{font-size:20px}.flow{display:none}
+  .tl input#q{width:100%}
+  #map,#sgmap,#hmmap{height:60vh;min-height:340px}
+  aside{max-height:none}
+  .kp{grid-template-columns:repeat(2,1fr)}.kp b{font-size:22px}
+}
 </style>
 </head>
-<body>
+<body class="locked">
 <div class="app">
 <nav class="rail">
-  <div class="brand"><div class="icon"><img src="icon.png" alt="MPOB logo"></div><div><b>DMAPS MPOB</b><span>LoRa Dashboard</span></div></div>
-  <button class="nv on" data-v="dash" data-t="Overview" data-s="Block progress and field verification">▦ &nbsp;Overview</button>
+  <div class="brand"><div class="icon"><img src="icon.png" alt="MPOB logo"></div><div><b>DMAPS MPOB</b><span>LoRa Dashboard</span></div><button class="menuBtn" id="menuBtn" aria-label="Menu">☰ Menu</button></div>
+  <button class="nv on" data-v="dash" data-t="Overview" data-s="Block progress, device health and field verification">▦ &nbsp;Overview</button>
+  <button class="nv" data-v="hv" data-t="Harvest" data-s="Bunches and weight by day and block, and which trees are due for harvest">🌴 &nbsp;Harvest</button>
   <button class="nv" data-v="ed" data-t="Map Editor" data-s="Plant grid, tree IDs and live tree status">◎ &nbsp;Map Editor</button>
   <button class="nv" data-v="raw" data-t="Raw Data" data-s="Every LoRa upload received from the gateway">☰ &nbsp;Raw Data</button>
   <button class="nv" data-v="cmp" data-t="Hardware Compare" data-s="Heltec V3 vs V4 signal performance">📊 &nbsp;Hardware Compare</button>
@@ -176,17 +234,42 @@ aside h3{margin-top:0}
     <button class="b" id="ep">💾 Save project</button>
     <label class="b">📂 Load project<input type="file" id="ip" accept=".json" hidden></label>
   </div>
+  <div class="auth" id="authBox"><small>Staff</small><span class="h" style="color:inherit">Loading…</span></div>
   <button class="b" id="themeBtn" style="margin-top:12px">🌙 Dark mode</button>
   <div class="live"><i id="gwDot"></i><span id="gwTxt">App → Node → Gateway → Supabase · auto-sync 30 s</span></div>
 </nav>
 
 <main>
 <div class="top">
-  <div><h2 id="pt">Overview</h2><p id="ps">Block progress and field verification</p></div>
+  <div><h2 id="pt">Overview</h2><p id="ps">Block progress, device health and field verification</p></div>
   <span class="flow">MPOB LoRa Dashboard</span>
 </div>
 
 <div id="dash" class="v on"></div>
+
+<div id="hv" class="v">
+  <div class="tl">
+    <label>Period <select id="hvWin" style="width:120px"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All data</option></select></label>
+    <label>Block <select id="hvBlk" style="width:160px"></select></label>
+    <label title="Only count uploads whose QR matches a mapped tree and whose GPS is within the GPS validation distance"><input type="checkbox" id="hvVer" style="width:auto"> Verified only (QR + GPS)</label>
+    <label title="A tree is due when this many days have passed since its last harvest">Harvest round (days) <input id="hvRound" type="number" min="1" max="60" value="10" style="width:60px"></label>
+    <span class="sp"><button class="b" id="hvCsvD">Export daily CSV</button><button class="b" id="hvCsvT">Export trees CSV</button></span>
+  </div>
+  <p class="h" id="hvInfo" style="margin:4px 2px 10px"></p>
+  <div class="kp" id="hvKp"></div>
+  <div class="hv-grid">
+    <div class="card"><h3>Bunches per day</h3><div class="cv"><canvas id="hvCvD"></canvas></div></div>
+    <div class="card"><h3>By block</h3><div id="hvBlocks" style="overflow:auto"></div></div>
+  </div>
+  <div class="card" style="padding:0">
+    <div class="tl" style="margin:0;border:0;border-bottom:1px solid var(--bd);border-radius:14px 14px 0 0">
+      <b style="font-size:14px">Harvest round</b>
+      <select id="hvDue" style="width:170px"><option value="all">All mapped trees</option><option value="due">Due or overdue</option><option value="never">Never harvested</option></select>
+      <span id="hvDueInfo" class="h"></span>
+    </div>
+    <div style="overflow:auto;max-height:60vh"><table class="nt" id="hvTrees"></table></div>
+  </div>
+</div>
 
 <div id="raw" class="v">
   <div class="tl">
@@ -350,7 +433,9 @@ aside h3{margin-top:0}
   <button class="b" data-m="add">➕ Add Tree</button>
   <button class="b" data-m="row">Draw Line</button>
   <button class="b" id="tglLines">Line: Visible</button>
+  <button class="b" id="tglPaths" title="One walking route from tree 1 to the last tree, zig-zagging lane by lane between the rows">🛣 Route: On</button>
   <button class="b" id="tglBuf">⭕ GPS Zones: Off</button>
+  <button class="b" id="tglTrack" title="Follow a person walking: GPS points are corrected onto the paths between the rows">📍 Track: Off</button>
   <span style="border-left:1px solid var(--bd);height:20px;margin:0 4px"></span>
   <label>Trees/Row <input id="n" type="number" value="20"></label>
   <label>Tree Gap (m) <input id="sp" type="number" value="9" step=".1"></label>
@@ -366,6 +451,19 @@ aside h3{margin-top:0}
   </span>
  </div>
 
+ <div class="tl map-tools" id="trkBar" style="display:none">
+  <b>📍 Walk tracking</b>
+  <label>Device <select id="trkDev" style="width:150px"></select></label>
+  <label>Role <select id="trkRole" style="width:120px"><option value="">All roles</option><option value="S">Surveyor</option><option value="H">Harvester</option><option value="C">Collector</option><option value="T">Signal test</option><option value="M">Heatmap</option></select></label>
+  <label>From <input type="datetime-local" id="trkFrom" style="width:190px"></label>
+  <label>To <input type="datetime-local" id="trkTo" style="width:190px"></label>
+  <button class="b" id="trkLast">Latest walk</button>
+  <label title="Keep the end time at 'now' and add new points as they arrive"><input type="checkbox" id="trkLive" style="width:auto"> Live</label>
+  <label><input type="checkbox" id="trkRaw" checked style="width:auto"> Show raw GPS</label>
+  <label title="How far off your GPS usually is. Around this block it has been 8–12 m.">GPS error (m) <input type="number" id="trkSig" value="10" min="2" max="40" style="width:56px"></label>
+  <span class="h" id="trkInfo" style="flex-basis:100%"></span>
+ </div>
+
  <div class="lay">
    <div id="map"></div>
    <aside class="card" id="side"></aside>
@@ -378,16 +476,33 @@ aside h3{margin-top:0}
 <footer class="foot">
   <span>© <span id="ftYear">2026</span> MPOB LoRa Dashboard · Developed by HSS</span>
   <span></span>
-  <span>v1.0 · Updated 29 Oct 2026</span>
+  <span>v1.1 · Updated 18 Nov 2026</span>
 </footer>
 </main>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<div class="modal" id="authModal" role="dialog" aria-modal="true">
+  <form class="card" id="authForm" autocomplete="on">
+    <div class="gbrand"><img src="icon.png" alt="MPOB logo"><div><b>DMAPS MPOB</b><span>LoRa Dashboard</span></div></div>
+    <h3 id="amTitle">Staff sign in</h3>
+    <p id="amSub">Sign in with your staff account.</p>
+    <div id="amNote"></div>
+    <div id="amEmailRow"><label>Email<input type="email" id="amEmail" autocomplete="username" required></label></div>
+    <div id="amPassRow"><label>Password<input type="password" id="amPass" autocomplete="current-password" minlength="6"></label></div>
+    <div class="er" id="amErr"></div>
+    <div class="r">
+      <button type="button" class="lnk" id="amForgot">Forgot password?</button>
+      <span style="display:flex;gap:6px"><button type="button" class="b" id="amCancel">Cancel</button><button type="submit" class="b p" id="amGo">Sign in</button></span>
+    </div>
+  </form>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script>
 const $=s=>document.querySelector(s);
-let S={blocks:[]}, cur=0, sel=[], mode='sel', pend=[], showLines=true, showBuf=false, isTableView=false;
+let S={blocks:[]}, cur=0, sel=[], mode='sel', pend=[], showLines=true, showPaths=true, showBuf=false, isTableView=false;
 
 /* ---------- GPS validation settings ---------- */
 const CFG={tol:10, req:true};
@@ -438,7 +553,9 @@ document.querySelectorAll('.nv').forEach(b=>b.onclick=()=>{
   else if(b.dataset.v=='cmp') renderCmp();
   else if(b.dataset.v=='sig') renderSig();
   else if(b.dataset.v=='hm') renderHm();
+  else if(b.dataset.v=='hv') renderHv();
   else dash();
+  const rl=$('.rail'); if(rl) rl.classList.remove('open');
 });
 
 /* ---------- Map ---------- */
@@ -530,6 +647,7 @@ $('#tglView').onclick=()=>{
    ============================================================ */
 const SB_URL='https://bjzlkfhiwmbcvtbpmnen.supabase.co', SB_KEY='sb_publishable_1nlPAlImP6EZHSCd0dXXig_gPxlPvFx';
 const sbH={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY};
+let DEV=[], LIVE=false;
 let ALL=[], RF={}, BY={}, GW=[], GWerr='', TST=[], TSTerr='', BAT=[], BATerr='';     // RF = newest record per qr (radio health), BY = all records per qr (newest first)
 
 const up=s=>String(s??'').trim().toUpperCase();
@@ -559,36 +677,58 @@ function gwChip(){
   const d=$('#gwDot'), t=$('#gwTxt'); if(!d) return;
   if(!GW.length){ d.style.background='#94a3b8'; d.style.boxShadow='0 0 0 3px rgba(148,163,184,.25)'; t.textContent='Gateway: no heartbeat data'; return; }
   const on=GW.filter(gwOn).length, c=on===GW.length?'#34d399':on>0?'#f59e0b':'#ef4444';
-  d.style.background=c; d.style.boxShadow=`0 0 0 3px ${c}40`; t.textContent=`Gateways ${on}/${GW.length} online · auto-sync 30 s`;
+  d.style.background=c; d.style.boxShadow=`0 0 0 3px ${c}40`; t.textContent=`Gateways ${on}/${GW.length} online · `+(LIVE?'live updates':'auto-sync 30 s');
+}
+/* ---------- Device health: registered devices + anything seen in recent uploads ---------- */
+const DEV_ACTIVE=15*60, DEV_IDLE=24*3600;   /* nodes/repeaters: active < 15 min, idle < 24 h, else silent */
+const ROLE_L={gateway:'📡 Gateway',relay:'🔁 Repeater',node:'📟 Node'};
+let DEVSTATE={};
+function devHealth(){
+  const NA=(TST.length||HMS.length)?ALL.concat(TST,HMS):ALL, now=Date.now(), seen={};
+  const touch=(id,role,x)=>{ if(id==null) return; id=String(id).trim(); if(!id||/^0+$/.test(id)) return;
+    const o=seen[id]||(seen[id]={role,last:0,n24:0,r:null}); const t=new Date(x.created_at).getTime();
+    if(t>o.last){ o.last=t; o.r=x; } if(now-t<864e5) o.n24++; };
+  NA.forEach(x=>{ touch(x.gateway_id,'gateway',x); touch(x.node_id,'node',x); const p=pathOf(x); if(p.k==='R') touch(p.rid,'relay',x); });
+  const list=DEV.map(d=>({id:d.device_id,role:d.role||'node',hw:d.hw||'',note:d.note||'',reg:true}));
+  Object.entries(seen).forEach(([id,o])=>{ if(!list.some(d=>d.id===id)&&now-o.last<7*864e5) list.push({id,role:o.role,hw:'',note:'Not in devices list',reg:false}); });
+  GW.forEach(g=>{ if(!list.some(d=>d.id===g.gateway_id)) list.push({id:g.gateway_id,role:'gateway',hw:'',note:'',reg:false}); });
+  const ord={gateway:0,relay:1,node:2};
+  return list.map(d=>{
+    const s=seen[d.id], hb=d.role==='gateway'?GW.find(g=>g.gateway_id===d.id):null;
+    let last=s?s.last:0, st;
+    if(hb){ const t=new Date(hb.last_seen).getTime(); if(t>last) last=t; st=gwOn(hb)?'on':'off'; }
+    else if(!last) st='na';
+    else { const a=(now-last)/1000; st=a<DEV_ACTIVE?'on':a<DEV_IDLE?'idle':'off'; }
+    return Object.assign(d,{st,last,n24:s?s.n24:0,r:s?s.r:null,hb});
+  }).sort((a,b)=>(ord[a.role]??3)-(ord[b.role]??3)||a.id.localeCompare(b.id));
+}
+function devAlerts(list){
+  list.forEach(d=>{
+    const prev=DEVSTATE[d.id]; DEVSTATE[d.id]=d.st;
+    if(prev&&prev!==d.st&&d.role==='gateway'){
+      if(d.st==='off') toast(`Gateway ${d.id} has gone offline (no heartbeat for ${Math.round(GW_TTL/60*10)/10} min).`,'err',0);
+      else if(d.st==='on'&&prev==='off') toast(`Gateway ${d.id} is back online.`);
+    }
+  });
 }
 function netHtml(){
   gwChip();
-  const RP={}, ND={}, NA=(TST.length||HMS.length)?ALL.concat(TST,HMS).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)):ALL;
-  NA.forEach(x=>{
-    const p=pathOf(x);
-    if(p.k==='R'){
-      const id=p.rid||'(unknown)', o=RP[id]||(RP[id]={n:0,nodes:new Set(),last:x.created_at,rs:0,ss:0,c:0});
-      o.n++; if(x.node_id) o.nodes.add(String(x.node_id));
-      if(x.rssi!=null){ o.rs+=+x.rssi; o.ss+=+x.snr||0; o.c++; }
-    }
-    const nid=x.node_id;
-    if(nid!=null&&String(nid).trim()!==''){
-      const k=String(nid).trim(); if(!ND[k]) ND[k]={n:0,last:x.created_at,r:x}; ND[k].n++;
-    }
-  });
-  const empty=(n,t)=>`<tr><td colspan="${n}" class="h">${t}</td></tr>`;
-  const gw=GW.length?GW.map(g=>{ const on=gwOn(g);
-      return `<tr><td><span class="dot ${on?'on':'off'}"></span><b>${esc(g.gateway_id)}</b></td><td>${on?'Online':'Offline'}</td><td>${ago(g.last_seen)}</td><td>${g.rssi??'–'}</td><td>${esc(g.note||'')}</td></tr>`; }).join('')
-    : empty(5,GWerr?`Cannot read gateway_status (${esc(GWerr)}) – check the RLS select policy.`:'No heartbeat yet – the gateway must write to gateway_status.');
-  const rp=Object.entries(RP).map(([id,o])=>`<tr><td><b>${esc(id)}</b></td><td>${o.n}</td><td>${o.nodes.size||'–'}</td><td>${ago(o.last)}</td><td>${o.c?(o.rs/o.c).toFixed(0)+' / '+(o.ss/o.c).toFixed(1):'–'}</td></tr>`).join('')
-    || empty(5,'No relayed packets yet (needs relay_id / hop_count in uploads).');
-  const nd=Object.entries(ND).map(([id,o])=>`<tr><td><b>${esc(id)}</b></td><td>${pathBadge(o.r)}</td><td>${ago(o.last)}</td><td>${o.n}</td><td>${o.r.rssi??'–'} / ${o.r.snr??'–'}</td></tr>`).join('')
-    || empty(5,'No node_id in uploads yet.');
-  const last=NA.length?`Last upload received ${ago(NA[0].created_at)}`:'No uploads yet';
-  return `<div class="net">
-    <div class="card"><h3>📡 Gateways</h3><table class="nt"><tr><th>Gateway</th><th>Status</th><th>Last seen</th><th>RSSI</th><th>Note</th></tr>${gw}</table><p class="h" style="margin:8px 0 0">${last}</p></div>
-    <div class="card"><h3>🔁 Repeaters / Bridges</h3><table class="nt"><tr><th>Repeater</th><th>Packets</th><th>Nodes</th><th>Last seen</th><th>RSSI / SNR</th></tr>${rp}</table><p class="h" style="margin:8px 0 0">RSSI/SNR is measured at the gateway (last hop).</p></div>
-    <div class="card"><h3>📟 Nodes</h3><table class="nt"><tr><th>Node</th><th>Path</th><th>Last seen</th><th>Uploads</th><th>RSSI / SNR</th></tr>${nd}</table></div>
+  const list=devHealth(); devAlerts(list);
+  const NA=(TST.length||HMS.length)?ALL.concat(TST,HMS):ALL;
+  const newest=NA.reduce((m,x)=>Math.max(m,new Date(x.created_at).getTime()||0),0);
+  const L={on:'Online',idle:'Idle',off:'Offline',na:'No data'}, LR={on:'Active',idle:'Idle',off:'Silent',na:'No data'};
+  const cnt=r=>list.filter(d=>d.role===r), sum=r=>{ const a=cnt(r); return a.length?`${ROLE_L[r]}s: <b>${a.filter(d=>d.st==='on').length}/${a.length}</b> ${r==='gateway'?'online':'active'}`:''; };
+  const rows=list.map(d=>{
+    const lbl=(d.role==='gateway'?L:LR)[d.st], rs=d.hb&&d.hb.rssi!=null?d.hb.rssi:(d.r&&d.r.rssi!=null?d.r.rssi:null);
+    return `<tr><td><b>${esc(d.id)}</b>${d.hw?` <span class="hwtag ${esc(d.hw)}">${esc(d.hw)}</span>`:''}</td><td>${ROLE_L[d.role]||esc(d.role)}</td>
+      <td><span class="st ${d.st}"><i></i>${lbl}</span></td><td>${d.last?ago(d.last):'–'}</td><td>${d.n24}</td>
+      <td>${rs!=null?Math.round(rs):'–'}${d.r&&d.r.snr!=null&&!d.hb?' / '+(+d.r.snr).toFixed(1):''}</td><td class="h">${esc(d.hb&&d.hb.note?d.hb.note:d.note)}</td></tr>`;
+  }).join('')||`<tr><td colspan="7" class="h">No devices yet. Add them to the devices table${GWerr?` (gateway_status: ${esc(GWerr)})`:''}.</td></tr>`;
+  return `<div class="card" style="margin-bottom:16px;overflow:auto">
+    <h3 style="margin:0 0 8px;font-size:14px">Device health</h3>
+    <div class="hsum">${['gateway','relay','node'].map(sum).filter(Boolean).map(s=>`<span>${s}</span>`).join('')}<span>${newest?'Last upload '+ago(newest):'No uploads yet'}</span></div>
+    <table class="nt"><tr><th>Device</th><th>Role</th><th>Status</th><th>Last seen</th><th>Uploads (24 h)</th><th>RSSI / SNR</th><th>Note</th></tr>${rows}</table>
+    <p class="h" style="margin:8px 0 0">Gateways: Online = heartbeat in the last ${GW_TTL/60*10/10} min. Repeaters and nodes only send when used: Active = last 15 min, Idle = last 24 h, Silent = longer. RSSI/SNR is measured at the gateway.</p>
   </div>`;
 }
 function hav(la1,lo1,la2,lo2){
@@ -713,6 +853,7 @@ $('#data-table').addEventListener('change',e=>{
 function load(){
   const b=blk(); setLock(false); sel=[]; pend=[]; pl.clearLayers();
   showLines=b.showLines!==undefined?b.showLines:true; updateLineBtn();
+  showPaths=b.showPaths!==undefined?b.showPaths:true; updatePathBtn();
   if(b.view) map.setView(b.view.c,b.view.z,{animate:false});
   else if(b.trees.length) map.fitBounds(L.latLngBounds(b.trees.map(t=>[t.lat,t.lng])));
   if(b.locked) setLock(true);
@@ -743,6 +884,164 @@ function updateLineBtn(){
   $('#tglLines').classList.toggle('on',showLines);
 }
 $('#tglLines').onclick=()=>{ showLines=!showLines; blk().showLines=showLines; save(); updateLineBtn(); draw(); };
+function updatePathBtn(){
+  $('#tglPaths').textContent=showPaths?'🛣 Route: On':'🛣 Route: Off';
+  $('#tglPaths').classList.toggle('on',showPaths);
+}
+$('#tglPaths').onclick=()=>{ showPaths=!showPaths; blk().showPaths=showPaths; save(); updatePathBtn(); draw(); };
+
+/* ---------- Walking paths between tree rows ----------
+   Works in local metres along the common row direction (u) and across it (v).
+   For each pair of neighbouring rows the path is measured every half tree-spacing:
+   at each step it takes the local position of both rows from their nearest trees
+   (so it follows rows that wobble or bend) and goes halfway between them, then is smoothed.
+   - Where neither row has a tree nearby (an open area or road inside the block) the path is
+     kept but marked as a gap (drawn dashed).
+   - A row whose trees zigzag between two lines (two rows saved with the same row number)
+     is split into two for the paths, and reported in the side panel.
+   - Path ends are joined to the neighbouring path's end only when they are close.
+   - Gaps between rows much wider than normal get no path. */
+let _rpCache={k:null,v:null};
+function rowPaths(trees){
+  const ok=trees.filter(t=>isFinite(t.lat)&&isFinite(t.lng));
+  const ck=ok.map(t=>t.row+':'+t.lat.toFixed(7)+','+t.lng.toFixed(7)).join('|');
+  if(_rpCache.k===ck) return _rpCache.v;
+  const out=rowPathsCompute(ok); _rpCache={k:ck,v:out}; return out;
+}
+function rowPathsCompute(trees){
+  const none={paths:[],ends:[],issues:[],proj:null};
+  const rows={}; trees.forEach(t=>(rows[t.row]=rows[t.row]||[]).push(t));
+  if(Object.keys(rows).length<2) return none;
+  const lat0=trees.reduce((a,t)=>a+t.lat,0)/trees.length, lng0=trees.reduce((a,t)=>a+t.lng,0)/trees.length;
+  const kx=111320*Math.cos(lat0*Math.PI/180), ky=110540;
+  const P=t=>[(t.lng-lng0)*kx,(t.lat-lat0)*ky], toLL=(x,y)=>[lat0+y/ky,lng0+x/kx];
+  /* common direction = average main axis of the rows */
+  let dx=0,dy=0;
+  Object.values(rows).forEach(r=>{ if(r.length<2) return; const q=r.map(P), mx=q.reduce((a,p)=>a+p[0],0)/q.length, my=q.reduce((a,p)=>a+p[1],0)/q.length;
+    let sxx=0,syy=0,sxy=0; q.forEach(([x,y])=>{ sxx+=(x-mx)**2; syy+=(y-my)**2; sxy+=(x-mx)*(y-my); });
+    const a=0.5*Math.atan2(2*sxy,sxx-syy); let ux=Math.cos(a),uy=Math.sin(a);
+    if(dx*ux+dy*uy<0){ ux=-ux; uy=-uy; } dx+=ux*r.length; dy+=uy*r.length; });
+  const dl=Math.hypot(dx,dy); if(!dl) return none;
+  dx/=dl; dy/=dl; const nx=-dy, ny=dx;
+  const UV=t=>{ const [x,y]=P(t); return [x*dx+y*dy,x*nx+y*ny]; }, XY=(u,v)=>toLL(u*dx+v*nx,u*dy+v*ny);
+  const med=a=>{ const x=a.filter(isFinite).sort((p,q)=>p-q); return x.length?x[x.length>>1]:0; };
+  /* rows as sorted (u,v) lists */
+  let R=Object.entries(rows).map(([k,r])=>({row:k,q:r.map(UV).sort((a,b)=>a[0]-b[0])}));
+  const sp=med(R.flatMap(r=>r.q.slice(1).map((p,i)=>p[0]-r.q[i][0])).filter(d=>d>1))||9;
+  const mvOf=r=>r.q.reduce((a,p)=>a+p[1],0)/r.q.length;
+  R.forEach(r=>r.mv=mvOf(r)); R.sort((a,b)=>a.mv-b.mv);
+  let gmed=med(R.slice(1).map((r,i)=>r.mv-R[i].mv))||sp*0.87;
+  /* split rows whose trees zigzag between two lines */
+  const issues=[], R2=[];
+  R.forEach(r=>{
+    const vs=r.q.map(p=>p[1]), m=r.mv;
+    const lo=r.q.filter(p=>p[1]<m), hi=r.q.filter(p=>p[1]>=m);
+    if(lo.length>=2&&hi.length>=2){
+      const ml=lo.reduce((a,p)=>a+p[1],0)/lo.length, mh=hi.reduce((a,p)=>a+p[1],0)/hi.length;
+      const sdl=Math.sqrt(lo.reduce((a,p)=>a+(p[1]-ml)**2,0)/lo.length), sdh=Math.sqrt(hi.reduce((a,p)=>a+(p[1]-mh)**2,0)/hi.length);
+      if(mh-ml>0.55*gmed&&Math.max(sdl,sdh)<0.25*(mh-ml)){
+        issues.push(`Row ${r.row}: its trees zigzag between two lines ${(mh-ml).toFixed(1)} m apart, so it is probably two rows saved with the same row number. The paths treat it as two rows; fix the row numbers to make it permanent.`);
+        R2.push({row:r.row+'a',q:lo,mv:ml,split:true},{row:r.row+'b',q:hi,mv:mh,split:true}); return;
+      }
+    }
+    if(r.q.length===1) issues.push(`Row ${r.row} has only 1 tree.`);
+    R2.push(r);
+  });
+  R=R2.sort((a,b)=>a.mv-b.mv);
+  gmed=med(R.slice(1).map((r,i)=>r.mv-R[i].mv))||gmed;
+  R.forEach(r=>{ const q=r.q, n=q.length, mu=q.reduce((a,p)=>a+p[0],0)/n;
+    let suu=0,suv=0; q.forEach(([u,v])=>{ suu+=(u-mu)**2; suv+=(u-mu)*(v-r.mv); }); r.b=n>1&&suu>0?suv/suu:0;
+    r.u0=q[0][0]; r.u1=q[n-1][0]; });
+  /* holes inside rows (open areas) */
+  const holes=[]; R.forEach(r=>{ for(let i=1;i<r.q.length;i++){ const g=r.q[i][0]-r.q[i-1][0]; if(g>3*sp) holes.push([r.row,g]); } });
+  if(holes.length){ const rs=holes.map(h=>parseInt(h[0])).filter(isFinite), gs=holes.map(h=>h[1]);
+    issues.push(`Row${holes.length>1?'s':''} ${Math.min(...rs)}${holes.length>1?'–'+Math.max(...rs):''}: ${holes.length>1?Math.round(Math.min(...gs))+'–':''}${Math.round(Math.max(...gs))} m with no trees inside the row (open area or road?). Paths are dashed there.`); }
+  /* local position of a row at u: weighted line through nearby trees */
+  const W=1.6*sp;
+  const near=(r,u)=>{ let best=Infinity; for(const p of r.q){ const d=Math.abs(p[0]-u); if(d<best) best=d; } return best; };
+  const vAt=(r,u)=>{
+    let sw=0,su=0,sv=0,suu=0,suv=0;
+    for(const [pu,pv] of r.q){ const d=Math.abs(pu-u); if(d>W) continue; const w=1-d/W+0.05; sw+=w; su+=w*pu; sv+=w*pv; }
+    if(sw>0){ const mu=su/sw, mv=sv/sw; let n=0;
+      for(const [pu,pv] of r.q){ const d=Math.abs(pu-u); if(d>W) continue; const w=1-d/W+0.05; suu+=w*(pu-mu)**2; suv+=w*(pu-mu)*(pv-mv); n++; }
+      const b=n>1&&suu>sp*sp*0.05?suv/suu:r.b; return mv+b*(u-mu); }
+    /* no tree nearby: from the nearest tree, along the row's general slope */
+    let bp=r.q[0]; for(const p of r.q) if(Math.abs(p[0]-u)<Math.abs(bp[0]-u)) bp=p;
+    return bp[1]+r.b*(u-bp[0]);
+  };
+  const paths=[];
+  for(let i=0;i<R.length-1;i++){
+    const A=R[i],B=R[i+1], g=B.mv-A.mv; if(g<=0.5||g>2.2*gmed) continue;
+    const u0=Math.min(A.u0,B.u0)-sp/2, u1=Math.max(A.u1,B.u1)+sp/2, step=sp/2;
+    const st=[]; for(let u=u0;u<u1+step*0.01;u+=step) st.push(Math.min(u,u1));
+    const S=st.map(u=>{ const pa=near(A,u), pb=near(B,u), va=vAt(A,u), vb=vAt(B,u); return {u,pa,pb,va,vb,both:pa<=W&&pb<=W,gap:pa>W&&pb>W}; });
+    /* row-to-row distance where both rows have trees, carried over to where only one does */
+    let last=null; S.forEach(s=>{ if(s.both){ s.D=s.vb-s.va; last=s.D; } else s.D=last; });
+    last=null; for(let k=S.length-1;k>=0;k--){ if(S[k].both) last=S[k].D; else if(S[k].D==null) S[k].D=last; }
+    S.forEach(s=>{ if(s.D==null||s.D<=0.5||s.D>2.5*gmed) s.D=g; s.v=s.both?(s.va+s.vb)/2:(s.pa<=s.pb?s.va+s.D/2:s.vb-s.D/2); });
+    for(let pass=0;pass<2;pass++){ const v=S.map(s=>s.v); for(let k=1;k<S.length-1;k++) S[k].v=(v[k-1]+2*v[k]+v[k+1])/4; }
+    while(S.length>2&&S[0].gap) S.shift(); while(S.length>2&&S[S.length-1].gap) S.pop();
+    if(S.length<2) continue;
+    const pts=S.map(s=>XY(s.u,s.v)), gap=S.slice(1).map((s,k)=>s.gap&&S[k].gap);
+    const len=S[S.length-1].u-S[0].u;
+    const lab=[A.row,B.row].map(String).sort((x,y)=>parseFloat(x)-parseFloat(y)||x.localeCompare(y));
+    paths.push({i,pts,gap,a:pts[0],b:pts[pts.length-1],len,label:'Between rows '+lab.join(' and ')});
+  }
+  /* ONE route: start at the lane next to the lowest tree number, walk it to the far end,
+     turn into the next lane at that end, walk back, and so on in row order (zig-zag).
+     Each lane is joined only to the next lane, alternating sides, so it is a single path
+     from START to END. */
+  const byNo=trees.filter(t=>isFinite(+t.no)).sort((a,b)=>a.no-b.no), t1=byNo[0], tN=byNo[byNo.length-1];
+  const rowIdx=t=>R.findIndex(r=>String(r.row)===String(t.row)||String(r.row).replace(/[ab]$/,'')===String(t.row));
+  let order=paths.slice();
+  if(t1&&rowIdx(t1)>(R.length-1)/2) order.reverse();
+  const route={pts:[],type:[],lanes:[],len:0,start:t1,end:tN};
+  if(order.length){
+    const d=(p,t)=>hav(p[0],p[1],t.lat,t.lng);
+    let fwd=t1?d(order[0].a,t1)<=d(order[0].b,t1):true;
+    order.forEach((p,k)=>{
+      const P=fwd?p.pts:p.pts.slice().reverse(), G=fwd?p.gap:p.gap.slice().reverse();
+      if(route.pts.length){ route.type.push('turn'); }
+      const i0=route.pts.length; route.pts.push(...P); G.forEach(g=>route.type.push(g?'gap':'lane'));
+      route.lanes.push({n:k+1,label:p.label,from:i0,to:route.pts.length-1,len:p.len});
+      fwd=!fwd;
+    });
+    for(let k=1;k<route.pts.length;k++) route.len+=hav(route.pts[k-1][0],route.pts[k-1][1],route.pts[k][0],route.pts[k][1]);
+  }
+  return {paths,ends:[],route,issues,sp,gmed};
+}
+function drawPaths(trees,z){
+  const {paths,route}=rowPaths(trees); if(!paths.length||route.pts.length<2) return;
+  /* drawn to scale: about 1.8 m wide on the ground */
+  const P=route.pts, lat=P[0][0], mpp=156543.03*Math.cos(lat*Math.PI/180)/Math.pow(2,z);
+  const w=Math.max(2,Math.min(12,1.8/mpp)), cw=w+2;
+  /* split the route into solid parts and dashed parts (open areas with no trees nearby) */
+  const solid=[], dashed=[]; let run=[P[0]], dsh=route.type[0]==='gap';
+  for(let k=1;k<P.length;k++){ const g=route.type[k-1]==='gap'; if(g!==dsh){ (dsh?dashed:solid).push(run); run=[P[k-1]]; dsh=g; } run.push(P[k]); }
+  (dsh?dashed:solid).push(run);
+  /* Google-Maps style: dark blue edge under a lighter blue line */
+  solid.forEach(l=>L.polyline(l,{color:'#1c56c7',weight:cw,opacity:.9,lineCap:'round',lineJoin:'round',interactive:false}).addTo(layer));
+  solid.forEach(l=>L.polyline(l,{color:'#4b8ef7',weight:w,opacity:1,lineCap:'round',lineJoin:'round',interactive:false}).addTo(layer));
+  dashed.forEach(l=>L.polyline(l,{color:'#4b8ef7',weight:Math.max(1.5,w*0.8),opacity:.9,dashArray:`${Math.max(3,w)} ${Math.max(5,w*1.8)}`,interactive:false}).addTo(layer));
+  /* direction arrows every ~30 m */
+  let acc=0;
+  for(let i=1;i<P.length;i++){
+    const a=P[i-1], c=P[i], d=hav(a[0],a[1],c[0],c[1]); if(d<0.01) continue;
+    const brg=Math.atan2((c[1]-a[1])*Math.cos(a[0]*Math.PI/180),c[0]-a[0])*180/Math.PI;
+    for(let s=30-acc;s<d;s+=30){ const f=s/d;
+      L.marker([a[0]+(c[0]-a[0])*f,a[1]+(c[1]-a[1])*f],{interactive:false,keyboard:false,icon:L.divIcon({className:'trk-arrow rt-arrow',iconSize:[12,12],html:`<i style="transform:rotate(${brg}deg)"></i>`})}).addTo(layer); }
+    acc=(acc+d)%30;
+  }
+  /* hover a lane to see where you are on the route */
+  route.lanes.forEach(l=>L.polyline(P.slice(l.from,l.to+1),{opacity:0,weight:w+10,bubblingMouseEvents:true})
+    .bindTooltip(`Lane ${l.n} of ${route.lanes.length} · ${l.label} · ${Math.round(l.len)} m`,{sticky:true}).addTo(layer));
+  /* START and END */
+  const pin=(p,txt,col)=>L.marker(p,{keyboard:false,icon:L.divIcon({className:'rt-pin',iconSize:null,html:`<span style="background:${col}">${txt}</span>`})}).addTo(layer);
+  pin(P[0],'START'+(route.start?` · tree ${route.start.no}`:''),'#16a34a');
+  pin(P[P.length-1],'END'+(route.end?` · tree ${route.end.no}`:''),'#dc2626');
+  L.circleMarker(P[0],{radius:Math.max(4,w*0.9),color:'#fff',weight:2,fillColor:'#16a34a',fillOpacity:1,interactive:false}).addTo(layer);
+  L.circleMarker(P[P.length-1],{radius:Math.max(4,w*0.9),color:'#fff',weight:2,fillColor:'#dc2626',fillOpacity:1,interactive:false}).addTo(layer);
+}
 $('#tglBuf').onclick=()=>{
   showBuf=!showBuf;
   $('#tglBuf').textContent=showBuf?'⭕ GPS Zones: On':'⭕ GPS Zones: Off';
@@ -757,6 +1056,8 @@ function draw(){
   layer.clearLayers(); rl.clearLayers();
   const b=blk(), z=map.getZoom(), rows={};
   b.trees.forEach(t=>(rows[t.row]=rows[t.row]||[]).push(t));
+  if(showPaths) drawPaths(b.trees,z);
+  const trkTop=TRK.on?drawTrack(b,z):null;
   if(showLines) Object.values(rows).forEach(r=>{
     L.polyline(r.map(t=>[t.lat,t.lng]),{color:'#f5c400',weight:1.5,opacity:.7,interactive:false}).addTo(layer);
   });
@@ -790,7 +1091,241 @@ function draw(){
       });
     }
   }
+  if(trkTop) trkTop();
 }
+
+/* ---------- Walk tracking: snap noisy GPS onto the row paths ----------
+   Map matching (hidden Markov model + Viterbi, as used by navigation apps):
+   - every GPS point gets candidate positions on nearby path segments;
+   - a candidate is likely if it is close to the GPS point (GPS error ~ sigma);
+   - a move between two candidates is likely if the distance walked ALONG the paths
+     is close to the straight distance between the two GPS points, and walkable in the time;
+     so the person cannot jump sideways through a row of palms, only around the row ends;
+   - a QR scan pins the person at that tree (much smaller error).
+   The best chain of candidates over the whole walk is the corrected track. */
+let TRK={on:false, cache:null};
+const TRK_VMAX=2.2, TRK_BREAK=10*60;   /* max walking speed m/s; a gap longer than 10 min starts a new walk */
+function trkNet(trees){
+  const ok=trees.filter(t=>isFinite(t.lat)&&isFinite(t.lng)); if(ok.length<2) return null;
+  const lat0=ok.reduce((a,t)=>a+t.lat,0)/ok.length, lng0=ok.reduce((a,t)=>a+t.lng,0)/ok.length;
+  const kx=111320*Math.cos(lat0*Math.PI/180), ky=110540;
+  const xy=(la,lo)=>[(lo-lng0)*kx,(la-lat0)*ky], ll=([x,y])=>[lat0+y/ky,lng0+x/kx];
+  const {paths,route}=rowPaths(trees); if(!paths.length||route.pts.length<2) return null;
+  const nodes=[], key=new Map(), node=p=>{ const k=Math.round(p[0]*5)+','+Math.round(p[1]*5); if(!key.has(k)){ key.set(k,nodes.length); nodes.push(p); } return key.get(k); };
+  const segs=route.pts.slice(1).map((q,k)=>[route.pts[k],q]).map(([a,b])=>{ const A=xy(a[0],a[1]),B=xy(b[0],b[1]); return {A,B,ia:node(A),ib:node(B),len:Math.hypot(B[0]-A[0],B[1]-A[1])}; }).filter(s=>s.len>0.1);
+  /* shortest routes along the paths, worked out per start point only when needed (Dijkstra) */
+  const n=nodes.length, adj=[...Array(n)].map(()=>[]);
+  segs.forEach(s=>{ adj[s.ia].push([s.ib,s.len]); adj[s.ib].push([s.ia,s.len]); });
+  const cache=new Map();
+  const from=src=>{
+    if(cache.has(src)) return cache.get(src);
+    const d=new Float64Array(n).fill(Infinity), prev=new Int32Array(n).fill(-1), h=[[0,src]]; d[src]=0;
+    const push=x=>{ h.push(x); let i=h.length-1; while(i>0){ const p=(i-1)>>1; if(h[p][0]<=h[i][0]) break; [h[p],h[i]]=[h[i],h[p]]; i=p; } };
+    const pop=()=>{ const top=h[0], e=h.pop(); if(h.length){ h[0]=e; let i=0; for(;;){ const l=2*i+1,r=l+1; let m=i; if(l<h.length&&h[l][0]<h[m][0]) m=l; if(r<h.length&&h[r][0]<h[m][0]) m=r; if(m===i) break; [h[m],h[i]]=[h[i],h[m]]; i=m; } } return top; };
+    while(h.length){ const [du,u]=pop(); if(du>d[u]) continue; for(const [v,w] of adj[u]){ const nd=du+w; if(nd<d[v]){ d[v]=nd; prev[v]=u; push([nd,v]); } } }
+    const res={d,prev}; cache.set(src,res); return res;
+  };
+  return {xy,ll,nodes,segs,from};
+}
+function trkCands(net,P,maxD,keep=8){
+  const out=[];
+  net.segs.forEach((s,si)=>{
+    const dx=s.B[0]-s.A[0], dy=s.B[1]-s.A[1];
+    let t=((P[0]-s.A[0])*dx+(P[1]-s.A[1])*dy)/(s.len*s.len); t=Math.max(0,Math.min(1,t));
+    const q=[s.A[0]+t*dx,s.A[1]+t*dy], d=Math.hypot(P[0]-q[0],P[1]-q[1]);
+    if(d<=maxD) out.push({si,t,q,d});
+  });
+  return out.sort((a,b)=>a.d-b.d).slice(0,keep);
+}
+/* distance along the paths between two candidates, plus the node route */
+function trkRoute(net,c1,c2){
+  const s1=net.segs[c1.si], s2=net.segs[c2.si];
+  if(c1.si===c2.si) return {d:Math.abs(c1.t-c2.t)*s1.len,via:[]};
+  let best={d:Infinity,via:[]};
+  [[s1.ia,c1.t*s1.len],[s1.ib,(1-c1.t)*s1.len]].forEach(([e1,d1])=>[[s2.ia,c2.t*s2.len],[s2.ib,(1-c2.t)*s2.len]].forEach(([e2,d2])=>{
+    const d=d1+net.from(e1).d[e2]+d2; if(d<best.d) best={d,e1,e2};
+  }));
+  if(best.d===Infinity) return best;
+  /* walk back from the end to the start along the shortest-route tree of the start point */
+  const pv=net.from(best.e1).prev, via=[]; let u=best.e2;
+  while(u!==-1&&u!==best.e1&&via.length<5000){ via.push(u); u=pv[u]; }
+  via.push(best.e1); via.reverse();
+  return {d:best.d,via};
+}
+/* Smooth the GPS points over time before snapping (constant-speed Kalman filter + RTS smoother,
+   each axis separately). A walking person moves steadily, so each point is averaged with its
+   neighbours in time; QR scans count as very accurate points. Restarts after long gaps. */
+function trkSmooth(obs,sigma){
+  const qa=0.4;   /* how quickly walking speed can change, m/s^2 */
+  const axis=k=>{
+    const n=obs.length, xs=[], Ps=[], xp=[], Pp=[]; let x=null,P=null;
+    for(let i=0;i<n;i++){
+      const o=obs[i], z=(o.A||o.P)[k], R=(o.A?4:sigma/Math.SQRT2)**2;
+      const dt=i?Math.max(0.5,o.ts-obs[i-1].ts):0;
+      if(!i||dt>TRK_BREAK){ x=[z,0]; P=[[R,0],[0,4]]; xp.push(null); Pp.push(null); xs.push(x); Ps.push(P); continue; }
+      const q=qa*qa, X=[x[0]+dt*x[1],x[1]];
+      const PP=[[P[0][0]+dt*(P[1][0]+P[0][1])+dt*dt*P[1][1]+q*dt**4/4, P[0][1]+dt*P[1][1]+q*dt**3/2],
+                [P[1][0]+dt*P[1][1]+q*dt**3/2, P[1][1]+q*dt*dt]];
+      xp.push(X); Pp.push(PP);
+      const S=PP[0][0]+R, K=[PP[0][0]/S,PP[1][0]/S], y=z-X[0];
+      x=[X[0]+K[0]*y,X[1]+K[1]*y]; P=[[(1-K[0])*PP[0][0],(1-K[0])*PP[0][1]],[PP[1][0]-K[1]*PP[0][0],PP[1][1]-K[1]*PP[0][1]]];
+      xs.push(x); Ps.push(P);
+    }
+    const out=xs.map(v=>v.slice());
+    for(let i=n-2;i>=0;i--){
+      if(!xp[i+1]) continue;
+      const dt=Math.max(0.5,obs[i+1].ts-obs[i].ts), P=Ps[i], PP=Pp[i+1];
+      const C=[P[0][0]+dt*P[0][1], P[1][0]+dt*P[1][1]];             /* P * F^T, first column only needed for position */
+      const C2=[P[0][1], P[1][1]];
+      const det=PP[0][0]*PP[1][1]-PP[0][1]*PP[1][0]; if(Math.abs(det)<1e-12) continue;
+      const inv=[[PP[1][1]/det,-PP[0][1]/det],[-PP[1][0]/det,PP[0][0]/det]];
+      /* G = P F^T PP^-1 (2x2) */
+      const PF=[[C[0],C2[0]],[C[1],C2[1]]];
+      const G=[[PF[0][0]*inv[0][0]+PF[0][1]*inv[1][0], PF[0][0]*inv[0][1]+PF[0][1]*inv[1][1]],
+               [PF[1][0]*inv[0][0]+PF[1][1]*inv[1][0], PF[1][0]*inv[0][1]+PF[1][1]*inv[1][1]]];
+      const d0=out[i+1][0]-xp[i+1][0], d1=out[i+1][1]-xp[i+1][1];
+      out[i]=[xs[i][0]+G[0][0]*d0+G[0][1]*d1, xs[i][1]+G[1][0]*d0+G[1][1]*d1];
+    }
+    return out.map(v=>v[0]);
+  };
+  const X=axis(0), Y=axis(1); obs.forEach((o,i)=>o.S=[X[i],Y[i]]);
+}
+function matchTrack(trees,fixes,sigma){
+  const net=trkNet(trees); if(!net) return null;
+  const TI=new Map(); trees.forEach(t=>[t.qr,t.id,t.rfid].filter(Boolean).forEach(k=>TI.set(up(k),t)));
+  const beta=Math.max(3,sigma*0.4), obs=fixes.map(f=>{
+    const t=f.qr_id?TI.get(up(f.qr_id)):null, g=recGPS(f);
+    const P=net.xy(g[0],g[1]), A=t?net.xy(t.lat,t.lng):null;
+    return {f,g,P,A,ts:new Date(f.created_at).getTime()/1000};
+  });
+  trkSmooth(obs,sigma);
+  const se=Math.max(3,sigma*0.6);   /* smoothed points are closer to the truth than single GPS fixes */
+  const chunks=[]; let cur=[];
+  obs.forEach(o=>{
+    /* a QR-matched tree is ~half a row gap from the path: trust it to about 4 m */
+    o.c=o.A?trkCands(net,o.A,12,6).map(c=>Object.assign(c,{e:-0.5*(c.d/4)**2})):trkCands(net,o.S,Math.max(25,3*sigma)).map(c=>Object.assign(c,{e:-0.5*(c.d/se)**2}));
+    const prev=cur[cur.length-1];
+    if(!o.c.length){ if(cur.length) chunks.push(cur); cur=[]; o.off=true; return; }
+    if(prev&&o.ts-prev.ts>TRK_BREAK){ chunks.push(cur); cur=[]; }
+    cur.push(o);
+  });
+  if(cur.length) chunks.push(cur);
+  const out={net,pts:[],routes:[],walked:0,anchors:obs.filter(o=>o.A).length,off:obs.filter(o=>o.off).length,obs};
+  chunks.forEach(ch=>{
+    /* Viterbi */
+    let sc=ch[0].c.map(c=>c.e); const back=[null], SC=[sc];
+    for(let i=1;i<ch.length;i++){
+      const a=ch[i-1], b=ch[i], dt=Math.max(1,b.ts-a.ts), dg=Math.hypot(b.S[0]-a.S[0],b.S[1]-a.S[1]);
+      const ns=[], bk=[];
+      b.c.forEach(c2=>{
+        let best=-Infinity, bi=-1;
+        a.c.forEach((c1,j)=>{
+          if(sc[j]===-Infinity) return;
+          const r=trkRoute(net,c1,c2); if(r.d===Infinity) return;
+          let tr=-Math.abs(r.d-dg)/beta; const vmax=TRK_VMAX*dt+sigma; if(r.d>vmax) tr-=(r.d-vmax)/2;
+          const v=sc[j]+tr; if(v>best){ best=v; bi=j; }
+        });
+        ns.push(best+c2.e); bk.push(bi);
+      });
+      if(ns.every(v=>v===-Infinity)){ /* cannot connect: restart here */ sc=b.c.map(c=>c.e); back.push(null); SC.push(sc); ch[i].restart=true; continue; }
+      sc=ns; back.push(bk); SC.push(sc);
+    }
+    const amax=a=>a.indexOf(Math.max(...a)); let k=amax(SC[ch.length-1]); const pick=[];
+    for(let i=ch.length-1;i>=0;i--){ pick[i]=k; if(i>0) k=ch[i].restart?amax(SC[i-1]):back[i][k]; }
+    /* build output */
+    let line=[];
+    ch.forEach((o,i)=>{
+      const c=o.c[pick[i]]; const q=net.ll(c.q);
+      out.pts.push({f:o.f,raw:o.g,q,shift:Math.hypot(o.P[0]-c.q[0],o.P[1]-c.q[1]),anchor:!!o.A,ts:o.ts});
+      if(i>0&&!o.restart){
+        const p=ch[i-1].c[pick[i-1]], r=trkRoute(net,p,c);
+        if(r.d!==Infinity){ r.via.forEach(n=>line.push(net.ll(net.nodes[n]))); out.walked+=r.d; }
+      } else if(line.length){ out.routes.push(line); line=[]; }
+      line.push(q);
+    });
+    if(line.length) out.routes.push(line);
+  });
+  return out;
+}
+/* ----- choosing the GPS points to track ----- */
+const trkPool=()=>{ const m=new Map(); [ALL,TST||[],typeof HMS!=='undefined'?HMS:[]].forEach(a=>a.forEach(x=>m.set(x.id,x))); return [...m.values()]; };
+const trkDevKey=x=>x.node_id&&String(x.node_id).trim()?String(x.node_id).trim():'∅';
+function trkNear(b){
+  const T=b.trees.filter(t=>isFinite(t.lat)); if(!T.length) return ()=>false;
+  const la=T.map(t=>t.lat), lo=T.map(t=>t.lng), p=0.0005, a1=Math.min(...la)-p, a2=Math.max(...la)+p, o1=Math.min(...lo)-p, o2=Math.max(...lo)+p;
+  return x=>{ const g=recGPS(x); return !!g&&g[0]>=a1&&g[0]<=a2&&g[1]>=o1&&g[1]<=o2; };
+}
+const toLocalDT=ms=>{ const d=new Date(ms); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
+function trkFill(b){
+  const near=trkNear(b), pool=trkPool().filter(near), sel=$('#trkDev'), v=sel.value;
+  const devs=[...new Set(pool.map(trkDevKey))].sort();
+  sel.innerHTML='<option value="*">All devices</option>'+devs.map(d=>`<option value="${esc(d)}">${d==='∅'?'No device ID (app)':esc(d)}</option>`).join('');
+  sel.value=devs.includes(v)||v==='*'?v:(devs.length===1?devs[0]:'*');
+  return pool;
+}
+function trkLatest(b){
+  const pool=trkFill(b).filter(trkFilt(false)).map(x=>new Date(x.created_at).getTime()).sort((a,c)=>a-c);
+  if(!pool.length){ toast('No GPS points near this block for that device/role yet.','warn'); return; }
+  /* the latest walk = go back from the newest point until there is a 10-minute gap */
+  let i=pool.length-1; while(i>0&&pool[i]-pool[i-1]<=TRK_BREAK*1000) i--;
+  $('#trkFrom').value=toLocalDT(pool[i]-60000); $('#trkTo').value=toLocalDT(pool[pool.length-1]+60000);
+}
+function trkFilt(useTime=true){
+  const dev=$('#trkDev').value, role=$('#trkRole').value;
+  const f=useTime&&$('#trkFrom').value?new Date($('#trkFrom').value).getTime():-Infinity;
+  const t=$('#trkLive').checked?Infinity:useTime&&$('#trkTo').value?new Date($('#trkTo').value).getTime()+59999:Infinity;
+  return x=>{ const ts=new Date(x.created_at).getTime(); return (dev==='*'||trkDevKey(x)===dev)&&(!role||roleOf(x)===role)&&ts>=f&&ts<=t; };
+}
+function drawTrack(b,z){
+  const near=trkNear(b), fixes=trkPool().filter(x=>near(x)&&trkFilt()(x)).sort((a,c)=>new Date(a.created_at)-new Date(c.created_at));
+  const sigma=Math.max(2,+$('#trkSig').value||10);
+  const ck=b.name+'|'+b.trees.length+'|'+sigma+'|'+fixes.map(x=>x.id).join(',');
+  const M=TRK.cache&&TRK.cache.k===ck?TRK.cache.m:(fixes.length?matchTrack(b.trees,fixes,sigma):null);
+  TRK.cache={k:ck,m:M};
+  const info=$('#trkInfo');
+  if(!fixes.length){ info.textContent='No GPS points in this time range near this block. Try "Latest walk".'; return null; }
+  if(!M){ info.textContent='Need at least two rows of trees in this block to build the paths.'; return null; }
+  const sh=M.pts.map(p=>p.shift), avg=sh.length?sh.reduce((a,c)=>a+c,0)/sh.length:0;
+  info.textContent=`${fixes.length} GPS point(s)`+(M.anchors?` · ${M.anchors} QR scan(s) used as anchors`:'')+` · walked ≈ ${Math.round(M.walked)} m along the paths · average correction ${avg.toFixed(1)} m`
+    +(M.off?` · ${M.off} point(s) too far from any path were ignored`:'')
+    +(fixes.length>1?` · ${(()=>{ const ts=fixes.map(x=>new Date(x.created_at).getTime()); const g=[]; for(let i=1;i<ts.length;i++) g.push((ts[i]-ts[i-1])/1000); g.sort((a,c)=>a-c); return 'a point every ~'+Math.round(g[g.length>>1])+' s'; })()}`:'');
+  const w=z>=19?6:z>=17?4:3;
+  if($('#trkRaw').checked){
+    M.pts.forEach(p=>{
+      L.polyline([p.raw,p.q],{color:'#475569',weight:1,dashArray:'2 4',opacity:.8,interactive:false}).addTo(layer);
+      L.circleMarker(p.raw,{radius:3.5,color:p.anchor?'#0f172a':'#475569',weight:p.anchor?2:1,fillColor:'#94a3b8',fillOpacity:.85})
+        .bindTooltip(`${new Date(p.ts*1000).toLocaleTimeString()} · ${ROLE_N[roleOf(p.f)]||p.f.user_type||''}${p.f.qr_id?' · QR '+esc(p.f.qr_id):''} · moved ${p.shift.toFixed(1)} m onto the path`).addTo(layer);
+    });
+  }
+  M.routes.forEach(r=>{
+    if(r.length<2) return;
+    L.polyline(r,{color:'#ffffff',weight:w+4,opacity:.95,lineJoin:'round',lineCap:'round',interactive:false}).addTo(layer);
+    L.polyline(r,{color:'#f97316',weight:w,opacity:1,lineJoin:'round',lineCap:'round',interactive:false}).addTo(layer);
+    /* direction arrows every ~12 m */
+    let acc=0;
+    for(let i=1;i<r.length;i++){
+      const a=r[i-1], c=r[i], d=hav(a[0],a[1],c[0],c[1]); if(d<0.01) continue;
+      const brg=Math.atan2((c[1]-a[1])*Math.cos(a[0]*Math.PI/180),c[0]-a[0])*180/Math.PI;
+      for(let s=12-acc;s<d;s+=12){ const f=s/d;
+        L.marker([a[0]+(c[0]-a[0])*f,a[1]+(c[1]-a[1])*f],{interactive:false,keyboard:false,icon:L.divIcon({className:'trk-arrow',iconSize:[12,12],html:`<i style="transform:rotate(${brg}deg)"></i>`})}).addTo(layer); }
+      acc=(acc+d)%12;
+    }
+  });
+  /* the person's latest position goes on top of the trees */
+  const last=M.pts[M.pts.length-1];
+  return ()=>{ if(!last) return;
+    L.circleMarker(last.q,{radius:13,stroke:false,fillColor:'#1a73e8',fillOpacity:.18,interactive:false}).addTo(rl);
+    L.circleMarker(last.q,{radius:7,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1})
+      .bindTooltip(`Last position · ${new Date(last.ts*1000).toLocaleString()}`).addTo(rl); };
+}
+function updateTrackBtn(){ $('#tglTrack').textContent=TRK.on?'📍 Track: On':'📍 Track: Off'; $('#tglTrack').classList.toggle('on',TRK.on); $('#trkBar').style.display=TRK.on?'':'none'; }
+$('#tglTrack').onclick=()=>{
+  TRK.on=!TRK.on; updateTrackBtn();
+  if(TRK.on){ trkFill(blk()); if(!$('#trkFrom').value) trkLatest(blk()); }
+  draw();
+};
+$('#trkLast').onclick=()=>{ $('#trkLive').checked=false; trkLatest(blk()); draw(); };
+['#trkDev','#trkRole','#trkFrom','#trkTo','#trkLive','#trkRaw','#trkSig'].forEach(id=>$(id).addEventListener('change',()=>{ if(id==='#trkDev'||id==='#trkRole') trkLatest(blk()); draw(); }));
 
 /* ---------- Map click ---------- */
 map.on('click',e=>{
@@ -858,6 +1393,7 @@ function side(){
     let ver=0, rej=0; b.trees.forEach(t=>{ const k=stageKey(t); if(k==='X') rej++; else if(k!=='none') ver++; });
     el.innerHTML=`<h3>${esc(b.name)}</h3>
     <p>${b.trees.length} trees · ${b.rows} rows · ${b.trees.filter(x=>x.id).length} assigned Tree IDs</p>
+    ${(()=>{ const is=showPaths?rowPaths(b.trees).issues:[]; return is.length?`<div style="background:var(--soft);border-left:3px solid #f59e0b;padding:8px;border-radius:6px;margin-bottom:8px;font-size:12.5px"><b>🛣 Path check</b><ul style="margin:4px 0 0 16px;padding:0">${is.slice(0,6).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''; })()}
     <div style="background:var(--okbg);padding:8px;border-radius:6px;margin-bottom:8px">
       <b>Field verification (QR + GPS ≤ ${CFG.tol} m):</b><br>
       ✔ Verified: <b>${ver}</b> &nbsp; 🟣 GPS rejected: <b>${rej}</b>
@@ -1079,6 +1615,10 @@ async function syncSupabase(){
       GW=g.ok?await g.json():[]; GWerr=g.ok?'':'HTTP '+g.status;
     }catch(e){ GW=[]; GWerr='offline'; }
     try{
+      const dv=await fetch(`${SB_URL}/rest/v1/devices?select=*&order=role,device_id`,{headers:sbH});
+      if(dv.ok) DEV=await dv.json();
+    }catch(e){}
+    try{
       const t=await fetch(`${SB_URL}/rest/v1/harvest_data?select=*&user_type=eq.T&order=created_at.desc&limit=2000`,{headers:sbH});
       if(t.ok){ mergeT(await t.json()); TSTerr=''; } else TSTerr='HTTP '+t.status;
     }catch(e){ TSTerr='offline'; }
@@ -1101,6 +1641,7 @@ function refreshAll(){
   if($('#cmp').classList.contains('on')) renderCmp();
   if($('#sig').classList.contains('on')) renderSig();
   if($('#hm').classList.contains('on')) renderHm();
+  if($('#hv').classList.contains('on')) renderHv();
   if($('#ed').classList.contains('on')){
     if(isTableView){ if(inTableEdit()) pendingRefresh=true; else renderTable(); }
     else { draw(); side(); }
@@ -2070,7 +2611,6 @@ function initSig(){
 }
 
 initSig();
-setInterval(syncTests,6000);
 
 /* ============ Heatmap tab (user type M, saved blocks / sites) ============ */
 const HM_DEF={metric:'rssi',gw:'best',cell:50,min:2,acc:15,path:'all',node:'all',since:'0',base:'google_sat',op:.75,cells:true,style:'smooth',samples:false,rings:true,origin:null,
@@ -2464,11 +3004,239 @@ setTheme(_th,true);
 $('#themeBtn').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 document.querySelectorAll('.nv').forEach(b=>b.addEventListener('click',()=>{ $('#pt').textContent=b.dataset.t; $('#ps').textContent=b.dataset.s; }));
 
-dash();
-/* new/empty browser: pull the tree layout from Supabase automatically */
-if(!S.blocks.some(b=>b.trees.length)) pullTrees(true);
-syncSupabase();
-setInterval(syncSupabase,30000);
+/* ============================================================
+   TOASTS (replace the old pop-up alerts)
+   ============================================================ */
+function toast(text,type='',ms=5000,act){
+  const box=$('#toasts'); if(!box) return;
+  const t=document.createElement('div'); t.className='toast '+(type||'');
+  t.textContent=String(text);
+  if(act){ const a=document.createElement('a'); a.href='#'; a.textContent=' '+act.label; a.style.cssText='color:var(--ac);font-weight:600;margin-left:4px';
+    a.onclick=e=>{ e.preventDefault(); t.remove(); act.fn(); }; t.appendChild(a); }
+  const x=document.createElement('button'); x.textContent='×'; x.setAttribute('aria-label','Close'); x.onclick=()=>t.remove(); t.appendChild(x);
+  box.appendChild(t); while(box.children.length>4) box.firstChild.remove();
+  if(ms) setTimeout(()=>t.remove(),ms);
+}
+window.alert=m=>toast(m,'err',7000);
+
+/* ============================================================
+   STAFF SIGN-IN (Supabase Auth)
+   The whole dashboard is staff-only: nothing is loaded until a
+   signed-in account on the staff list is confirmed.
+   ============================================================ */
+const AUTH_HASH=location.hash;
+const sb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
+let SESSION=null, STAFF=null, AM_MODE='in', STARTED=false, NEED_PW=/type=(invite|recovery)/.test(AUTH_HASH);
+const signOut=async()=>{ try{ await sb.auth.signOut(); }catch(e){} location.replace(location.pathname); };
+function authUI(){
+  const box=$('#authBox'); if(!box) return;
+  const em=SESSION&&SESSION.user&&SESSION.user.email||'';
+  box.innerHTML=`<small>Signed in</small><div class="who">${esc(em)}</div><button class="b" id="abOut">Sign out</button>`;
+  $('#abOut').onclick=signOut;
+}
+function openAuth(mode,note){
+  AM_MODE=mode; const m=$('#authModal'); $('#amErr').textContent='';
+  const T={in:['Staff sign in','Sign in with your staff account to open the dashboard.','Sign in'],
+           forgot:['Reset password','Enter your email and we\'ll send you a link to set a new password.','Send link'],
+           setpw:['Set your password','Choose a password for your staff account (at least 8 characters).','Save password'],
+           wait:['Checking access…','One moment.',''],
+           denied:['No access','',''],
+           offline:['Can\'t reach the server','Check your internet connection, then reload the page.','']}[mode];
+  $('#amTitle').textContent=T[0]; $('#amSub').textContent=T[1]; $('#amGo').textContent=T[2];
+  const form=mode==='in'||mode==='forgot'||mode==='setpw';
+  $('#amEmailRow').style.display=(mode==='in'||mode==='forgot')?'':'none'; $('#amPassRow').style.display=(mode==='in'||mode==='setpw')?'':'none';
+  $('#amEmail').required=mode==='in'||mode==='forgot'; $('#amPass').autocomplete=mode==='setpw'?'new-password':'current-password';
+  $('#amForgot').style.display=mode==='in'?'':'none'; $('#amGo').style.display=form?'':'none';
+  $('#amCancel').style.display=mode==='forgot'?'':'none'; $('#amCancel').textContent='Back';
+  const n=$('#amNote'); n.style.display=note?'block':'none'; n.innerHTML=note||'';
+  m.classList.add('on','gate');
+  if(form) setTimeout(()=>(mode==='setpw'?$('#amPass'):$('#amEmail')).focus(),50);
+}
+function applyAccess(){
+  if(!sb){ document.body.classList.add('locked'); openAuth('offline'); return; }
+  if(NEED_PW&&SESSION){ document.body.classList.add('locked'); if(AM_MODE!=='setpw') openAuth('setpw'); return; }
+  if(!SESSION){ document.body.classList.add('locked'); if(AM_MODE!=='in'&&AM_MODE!=='forgot'||!$('#authModal').classList.contains('on')) openAuth('in'); return; }
+  if(STAFF===null){ document.body.classList.add('locked'); openAuth('wait'); return; }
+  if(STAFF===false){ document.body.classList.add('locked');
+    openAuth('denied',`<p style="margin:0 0 10px">You're signed in as <b>${esc(SESSION.user.email)}</b>, but this account is not on the staff list. Ask the dashboard admin to add you.</p><button type="button" class="b" id="amOut">Sign out</button>`);
+    $('#amOut').onclick=signOut; return; }
+  $('#authModal').classList.remove('on','gate'); document.body.classList.remove('locked'); authUI(); startData();
+}
+function setSession(s){
+  const prev=SESSION&&SESSION.user&&SESSION.user.id; SESSION=s||null;
+  sbH.Authorization='Bearer '+(SESSION?SESSION.access_token:SB_KEY);
+  if(!SESSION){ STAFF=null; applyAccess(); return; }
+  if(prev===SESSION.user.id&&STAFF!==null){ return; }   /* token refresh: nothing to re-check */
+  STAFF=null; applyAccess();
+  setTimeout(async()=>{ try{ const {data,error}=await sb.rpc('is_staff'); STAFF=error?false:!!data; }catch(e){ STAFF=false; } applyAccess(); },0);
+}
+$('#amCancel').onclick=()=>openAuth('in');
+$('#amForgot').onclick=()=>openAuth('forgot');
+$('#authForm').onsubmit=async e=>{
+  e.preventDefault(); if(!sb) return;
+  const em=$('#amEmail').value.trim(), pw=$('#amPass').value, er=$('#amErr'); er.textContent=''; $('#amGo').disabled=true;
+  try{
+    if(AM_MODE==='in'){
+      const {error}=await sb.auth.signInWithPassword({email:em,password:pw}); if(error) throw error;
+    } else if(AM_MODE==='forgot'){
+      const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname}); if(error) throw error;
+      openAuth('in'); toast('If that email has a staff account, a reset link is on its way.');
+    } else if(AM_MODE==='setpw'){
+      if(pw.length<8) throw new Error('Use at least 8 characters.');
+      const {error}=await sb.auth.updateUser({password:pw}); if(error) throw error;
+      NEED_PW=false; history.replaceState(null,'',location.pathname); toast('Password saved.'); applyAccess();
+    }
+  }catch(x){ er.textContent=x.message==='Invalid login credentials'?'Wrong email or password.':x.message; }
+  $('#amGo').disabled=false; $('#amPass').value='';
+};
+if(sb){
+  sb.auth.onAuthStateChange((ev,s)=>{ if(ev==='PASSWORD_RECOVERY') NEED_PW=true; setSession(s); });
+} else applyAccess();
+
+/* Block writes before they reach Supabase unless a staff account is signed in */
+const _fetch=window.fetch.bind(window); let _nagAt=0;
+window.fetch=(u,o)=>{
+  const m=String((o&&o.method)||'GET').toUpperCase(), url=typeof u==='string'?u:(u&&u.url)||'';
+  if(url.startsWith(SB_URL+'/rest/v1/')&&!url.includes('/rest/v1/rpc/')&&m!=='GET'&&m!=='HEAD'&&STAFF!==true){
+    if(Date.now()-_nagAt>15000){ _nagAt=Date.now(); toast('Changes are not saved: you are not signed in as staff.','warn',8000); }
+    return Promise.reject(new Error('sign in as staff to save changes'));
+  }
+  return _fetch(u,o);
+};
+
+/* ============================================================
+   LIVE UPDATES (Supabase Realtime) — polling stays as a fallback
+   ============================================================ */
+let _rt=null;
+const liveRefresh=()=>{ clearTimeout(_rt); _rt=setTimeout(()=>{ AC.clear(); refreshAll(); },700); };
+function onLiveRow(x){
+  if(!x) return; const u=roleOf(x);
+  if(u==='T'){ mergeT([x]); }
+  else if(u==='M'){ mergeM([x]); }
+  else {
+    if(ALL.some(r=>r.id===x.id)) return;
+    ALL.unshift(x); const k=up(x.qr_id); if(k){ RF[k]=x; (BY[k]=BY[k]||[]).unshift(x); }
+    if(u==='H'||u==='C') toast(`New ${u==='H'?'harvest':'collection'} record: ${x.qr_id||'?'} · ${+x.bunch_count||0} bunch(es)`,'',4000);
+  }
+  liveRefresh();
+}
+function onLiveGw(p){
+  const g=p.new&&p.new.gateway_id?p.new:null, old=p.old&&p.old.gateway_id;
+  if(p.eventType==='DELETE'){ GW=GW.filter(x=>x.gateway_id!==old); }
+  else if(g){ const i=GW.findIndex(x=>x.gateway_id===g.gateway_id); if(i>=0) GW[i]=g; else GW.push(g); }
+  gwChip(); if($('#dash').classList.contains('on')) liveRefresh();
+}
+function startLive(){
+  if(!sb) return;
+  sb.channel('dashboard-live')
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'harvest_data'},p=>onLiveRow(p.new))
+    .on('postgres_changes',{event:'*',schema:'public',table:'gateway_status'},onLiveGw)
+    .subscribe(st=>{ const was=LIVE; LIVE=st==='SUBSCRIBED'; if(was!==LIVE) gwChip(); });
+}
+
+/* Load data only after access is confirmed */
+function startData(){
+  if(STARTED) return; STARTED=true;
+  dash();
+  if(!S.blocks.some(b=>b.trees.length)) pullTrees(true);   /* new/empty browser: pull the tree layout */
+  syncSupabase(); startLive();
+  /* full re-sync every 30 s, or every 2 min while live updates are connected */
+  let tick=0; setInterval(()=>{ tick++; if(!LIVE||tick%4===0) syncSupabase(); },30000);
+  /* gateway Online/Offline depends on time passing, so re-check every 30 s when live */
+  setInterval(()=>{ if(!LIVE) return; if($('#dash').classList.contains('on')) dash(); else gwChip(); },30000);
+  /* Signal Test keeps its own fast refresh while a test runs */
+  setInterval(syncTests,6000);
+}
+
+/* ============================================================
+   HARVEST PAGE
+   ============================================================ */
+const dayKey=t=>{ const d=new Date(t); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const wcount=r=>[1,2,3,4,5,6,7,8,9,10].filter(i=>+r['w'+i]>0).length;
+const fmtN=(v,d=0)=>(+v||0).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+let HV={};
+function hvTreeIndex(){
+  const TI=new Map();
+  S.blocks.forEach(b=>b.trees.forEach(t=>[t.qr,t.id,t.rfid].filter(Boolean).forEach(k=>{ if(!TI.has(up(k))) TI.set(up(k),{t,b}); })));
+  return TI;
+}
+function hvCompute(){
+  const win=+$('#hvWin').value, from=win?Date.now()-win*864e5:0, bsel=$('#hvBlk').value, ver=$('#hvVer').checked, round=Math.max(1,+$('#hvRound').value||10);
+  const TI=hvTreeIndex();
+  const all=ALL.filter(x=>{ const r=roleOf(x); return r==='H'||r==='C'; }).map(x=>{
+    const m=TI.get(up(x.qr_id)); let ok=false;
+    if(m){ const g=recGPS(x); ok=!!g&&hav(m.t.lat,m.t.lng,g[0],g[1])<=CFG.tol; }
+    return {x,r:roleOf(x),t:m?m.t:null,b:m?m.b:null,ok,ts:new Date(x.created_at).getTime(),n:+x.bunch_count||0,w:wsum(x),wn:wcount(x)};
+  }).filter(o=>(!ver||o.ok)&&(bsel==='all'||(bsel==='__none'?!o.b:o.b&&o.b.name===bsel)));
+  const rows=all.filter(o=>o.ts>=from);
+  /* per day */
+  const days=new Map();
+  if(rows.length){
+    const first=win?from:Math.min(...rows.map(o=>o.ts)), start=new Date(Math.max(first,Date.now()-180*864e5)); start.setHours(0,0,0,0);
+    for(let d=new Date(start);d<=new Date();d.setDate(d.getDate()+1)) days.set(dayKey(d),{h:0,c:0,w:0,u:0});
+  }
+  rows.forEach(o=>{ const k=dayKey(o.ts), d=days.get(k)||(days.set(k,{h:0,c:0,w:0,u:0}),days.get(k)); d.u++; d.w+=o.w; if(o.r==='H') d.h+=o.n; else d.c+=o.n; });
+  /* per block */
+  const blocks=new Map(), bk=b=>b?b.name:'__none';
+  S.blocks.forEach(b=>{ if(bsel==='all'||bsel===b.name) blocks.set(b.name,{name:b.name,trees:b.trees.length,ht:new Set(),h:0,c:0,w:0,last:0}); });
+  rows.forEach(o=>{ const k=bk(o.b); if(!blocks.has(k)) blocks.set(k,{name:o.b?o.b.name:'Not mapped to a tree',trees:o.b?o.b.trees.length:0,ht:new Set(),h:0,c:0,w:0,last:0});
+    const B=blocks.get(k); B.w+=o.w; if(o.r==='H'){ B.h+=o.n; if(o.t) B.ht.add(o.t); B.last=Math.max(B.last,o.ts); } else B.c+=o.n; });
+  /* harvest round: last valid harvester record per tree, over all time */
+  const lastH=new Map();
+  all.forEach(o=>{ if(o.r!=='H'||!o.t) return; const p=lastH.get(o.t); if(!p||o.ts>p.ts) lastH.set(o.t,o); });
+  const trees=[];
+  S.blocks.forEach(b=>{ if(bsel!=='all'&&bsel!==b.name) return; b.trees.forEach(t=>{
+    const o=lastH.get(t), days=o?Math.floor((Date.now()-o.ts)/864e5):null;
+    const st=o==null?'never':days>round?'due':days>=round-2?'soon':'ok';
+    trees.push({b,t,o,days,st}); }); });
+  const rank={due:0,soon:1,never:2,ok:3};
+  trees.sort((a,c)=>rank[a.st]-rank[c.st]||(c.days??-1)-(a.days??-1)||a.b.name.localeCompare(c.b.name)||a.t.no-c.t.no);
+  const H=rows.filter(o=>o.r==='H'), C=rows.filter(o=>o.r==='C'), W=rows.reduce((s,o)=>s+o.w,0), WN=rows.reduce((s,o)=>s+o.wn,0);
+  return HV={win,round,rows,days,blocks:[...blocks.values()],trees,
+    k:{h:H.reduce((s,o)=>s+o.n,0),c:C.reduce((s,o)=>s+o.n,0),w:W,avg:WN?W/WN:null,th:new Set(H.filter(o=>o.t).map(o=>o.t)).size,un:rows.filter(o=>!o.t).length,
+       due:trees.filter(x=>x.st==='due').length}};
+}
+function renderHv(){
+  const s=$('#hvBlk'), v=s.value||'all';
+  s.innerHTML='<option value="all">All blocks</option>'+S.blocks.map(b=>`<option value="${esc(b.name)}">${esc(b.name)}</option>`).join('')+'<option value="__none">Not mapped to a tree</option>';
+  s.value=[...s.options].some(o=>o.value===v)?v:'all';
+  const D=hvCompute(), K=D.k, kp=(l,v,c='')=>`<div class="card ${c}"><b>${v}</b><span>${l}</span></div>`;
+  $('#hvKp').innerHTML=kp('Bunches harvested',fmtN(K.h))+kp('Bunches collected',fmtN(K.c))+kp('Collected vs harvested',K.h?Math.round(K.c/K.h*100)+'%':'–')
+    +kp('Weight recorded (kg)',fmtN(K.w,1))+kp('Avg bunch weight (kg)',K.avg==null?'–':fmtN(K.avg,1))+kp('Trees harvested',fmtN(K.th))
+    +kp('Trees due / overdue',fmtN(K.due),K.due?'kx':'');
+  $('#hvInfo').textContent=D.rows.length
+    ?`${D.rows.length} harvester/collector upload(s) in this period`+(K.un?` · ${K.un} could not be matched to a mapped tree (QR not in the Map Editor)`:'')+(!$('#hvVer').checked?' · showing all uploads (tick "Verified only" to apply the GPS check)':'')
+    :'No harvester or collector uploads in this period. During device testing this is expected; the page fills in as field data arrives.';
+  /* chart */
+  chTheme();
+  const L=[...D.days.keys()], V=[...D.days.values()];
+  if(L.length){
+    mk('hvCvD',{type:'bar',data:{labels:L.map(k=>{ const d=new Date(k+'T00:00'); return d.toLocaleDateString([],{day:'numeric',month:'short'}); }),
+      datasets:[{label:'Harvested',data:V.map(d=>d.h),backgroundColor:'#eab308',yAxisID:'y'},
+                {label:'Collected',data:V.map(d=>d.c),backgroundColor:'#16a34a',yAxisID:'y'},
+                {label:'Weight (kg)',data:V.map(d=>+d.w.toFixed(1)),type:'line',borderColor:'#2563eb',backgroundColor:'#2563eb',pointRadius:2,tension:.25,yAxisID:'y1'}]},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'top'}},
+        scales:{x:{grid:{display:false}},y:{beginAtZero:true,title:{display:true,text:'Bunches'},ticks:{precision:0}},y1:{beginAtZero:true,position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'kg'}}}}});
+  } else { clr('hvCvD'); const c=$('#hvCvD'); c.getContext('2d').clearRect(0,0,c.width,c.height); }
+  /* blocks */
+  $('#hvBlocks').innerHTML=D.blocks.length?`<table class="nt"><tr><th>Block</th><th>Trees harvested</th><th>Harvested</th><th>Collected</th><th>Weight (kg)</th><th>Last harvest</th></tr>`
+    +D.blocks.map(B=>`<tr><td><b>${esc(B.name)}</b></td><td>${B.ht.size}${B.trees?' / '+B.trees:''}</td><td>${fmtN(B.h)}</td><td>${fmtN(B.c)}</td><td>${fmtN(B.w,1)}</td><td>${B.last?new Date(B.last).toLocaleDateString():'–'}</td></tr>`).join('')+'</table>'
+    :'<div class="hv-empty">No blocks yet. Create them in the Map Editor.</div>';
+  /* trees */
+  const f=$('#hvDue').value, T=D.trees.filter(x=>f==='all'||(f==='due'?(x.st==='due'||x.st==='soon'):x.st==='never')), shown=T.slice(0,500);
+  $('#hvDueInfo').textContent=`${T.length} tree(s)`+(T.length>500?' (first 500 shown)':'')+` · due after ${D.round} days`;
+  const stl=x=>x.st==='due'?`<span class="due">Overdue ${x.days-D.round} d</span>`:x.st==='soon'?'<span class="soon">Due soon</span>':x.st==='never'?'<span class="h">Never harvested</span>':'<span class="ok">OK</span>';
+  $('#hvTrees').innerHTML=`<tr><th>Block</th><th>Tree</th><th>Tree ID / QR</th><th>Last harvest</th><th>Days since</th><th>Bunches</th><th>Status</th></tr>`
+    +(shown.map(x=>`<tr><td>${esc(x.b.name)}</td><td>${x.t.no} <span class="h">(row ${x.t.row})</span></td><td>${esc(x.t.id||x.t.qr||x.t.rfid||'–')}</td><td>${x.o?new Date(x.o.ts).toLocaleString():'–'}</td><td>${x.days??'–'}</td><td>${x.o?x.o.n:'–'}</td><td>${stl(x)}</td></tr>`).join('')
+      ||'<tr><td colspan="7" class="hv-empty">No trees match.</td></tr>');
+}
+['#hvWin','#hvBlk','#hvVer','#hvRound','#hvDue'].forEach(id=>$(id).addEventListener('change',renderHv));
+const csvQ=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+$('#hvCsvD').onclick=()=>{ const D=hvCompute(); dl('harvest-daily.csv','date,bunches_harvested,bunches_collected,weight_kg,uploads\n'+[...D.days].map(([k,d])=>[k,d.h,d.c,d.w.toFixed(2),d.u].join(',')).join('\n')); };
+$('#hvCsvT').onclick=()=>{ const D=hvCompute(); dl('harvest-trees.csv','block,tree_no,row,tree_id,qr,last_harvest,days_since,bunches,status\n'+D.trees.map(x=>[x.b.name,x.t.no,x.t.row,x.t.id,x.t.qr,x.o?new Date(x.o.ts).toISOString():'',x.days??'',x.o?x.o.n:'',x.st].map(csvQ).join(',')).join('\n')); };
+
+/* ---------- Phone menu ---------- */
+$('#menuBtn').onclick=()=>$('.rail').classList.toggle('open');
 </script>
 </body>
 </html>
