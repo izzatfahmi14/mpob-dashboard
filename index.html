@@ -889,54 +889,126 @@ function updatePathBtn(){
 $('#tglPaths').onclick=()=>{ showPaths=!showPaths; blk().showPaths=showPaths; save(); updatePathBtn(); draw(); };
 
 /* ---------- Walking paths between tree rows ----------
-   Works in local metres: finds the common row direction, fits each row as a straight line,
-   puts a path halfway between each pair of neighbouring rows (extended half a tree-spacing
-   past the row ends), then joins the path ends on both sides so they form one network.
-   Gaps much wider than normal (e.g. a road between two groups of rows) get no path. */
+   Works in local metres along the common row direction (u) and across it (v).
+   For each pair of neighbouring rows the path is measured every half tree-spacing:
+   at each step it takes the local position of both rows from their nearest trees
+   (so it follows rows that wobble or bend) and goes halfway between them, then is smoothed.
+   - Where neither row has a tree nearby (an open area or road inside the block) the path is
+     kept but marked as a gap (drawn dashed).
+   - A row whose trees zigzag between two lines (two rows saved with the same row number)
+     is split into two for the paths, and reported in the side panel.
+   - Path ends are joined to the neighbouring path's end only when they are close.
+   - Gaps between rows much wider than normal get no path. */
+let _rpCache={k:null,v:null};
 function rowPaths(trees){
-  const rows={}; trees.forEach(t=>{ if(isFinite(t.lat)&&isFinite(t.lng)) (rows[t.row]=rows[t.row]||[]).push(t); });
-  const RK=Object.keys(rows), R=RK.map(k=>rows[k]); if(R.length<2) return {paths:[],ends:[]};
+  const ok=trees.filter(t=>isFinite(t.lat)&&isFinite(t.lng));
+  const ck=ok.map(t=>t.row+':'+t.lat.toFixed(7)+','+t.lng.toFixed(7)).join('|');
+  if(_rpCache.k===ck) return _rpCache.v;
+  const out=rowPathsCompute(ok); _rpCache={k:ck,v:out}; return out;
+}
+function rowPathsCompute(trees){
+  const none={paths:[],ends:[],issues:[],proj:null};
+  const rows={}; trees.forEach(t=>(rows[t.row]=rows[t.row]||[]).push(t));
+  if(Object.keys(rows).length<2) return none;
   const lat0=trees.reduce((a,t)=>a+t.lat,0)/trees.length, lng0=trees.reduce((a,t)=>a+t.lng,0)/trees.length;
   const kx=111320*Math.cos(lat0*Math.PI/180), ky=110540;
   const P=t=>[(t.lng-lng0)*kx,(t.lat-lat0)*ky], toLL=(x,y)=>[lat0+y/ky,lng0+x/kx];
-  /* common direction = average of each row's main axis (rows with 2+ trees) */
+  /* common direction = average main axis of the rows */
   let dx=0,dy=0;
-  R.forEach(r=>{ if(r.length<2) return; const q=r.map(P), mx=q.reduce((a,p)=>a+p[0],0)/q.length, my=q.reduce((a,p)=>a+p[1],0)/q.length;
+  Object.values(rows).forEach(r=>{ if(r.length<2) return; const q=r.map(P), mx=q.reduce((a,p)=>a+p[0],0)/q.length, my=q.reduce((a,p)=>a+p[1],0)/q.length;
     let sxx=0,syy=0,sxy=0; q.forEach(([x,y])=>{ sxx+=(x-mx)**2; syy+=(y-my)**2; sxy+=(x-mx)*(y-my); });
     const a=0.5*Math.atan2(2*sxy,sxx-syy); let ux=Math.cos(a),uy=Math.sin(a);
     if(dx*ux+dy*uy<0){ ux=-ux; uy=-uy; } dx+=ux*r.length; dy+=uy*r.length; });
-  const dl=Math.hypot(dx,dy); if(!dl) return {paths:[],ends:[]};
+  const dl=Math.hypot(dx,dy); if(!dl) return none;
   dx/=dl; dy/=dl; const nx=-dy, ny=dx;
-  /* each row as v = a + b*u */
-  const fit=R.map((r,ri)=>{
-    const q=r.map(P).map(([x,y])=>[x*dx+y*dy,x*nx+y*ny]).sort((p,q)=>p[0]-q[0]);
-    const n=q.length, mu=q.reduce((a,p)=>a+p[0],0)/n, mv=q.reduce((a,p)=>a+p[1],0)/n;
-    let suu=0,suv=0; q.forEach(([u,v])=>{ suu+=(u-mu)**2; suv+=(u-mu)*(v-mv); });
-    const b=n>1&&suu>0?suv/suu:0, sp=[]; for(let i=1;i<n;i++) sp.push(q[i][0]-q[i-1][0]);
-    return {row:RK[ri],a:mv-b*mu,b,mv,u0:q[0][0],u1:q[n-1][0],sp};
-  }).sort((p,q)=>p.mv-q.mv);
+  const UV=t=>{ const [x,y]=P(t); return [x*dx+y*dy,x*nx+y*ny]; }, XY=(u,v)=>toLL(u*dx+v*nx,u*dy+v*ny);
   const med=a=>{ const x=a.filter(isFinite).sort((p,q)=>p-q); return x.length?x[x.length>>1]:0; };
-  const sp=med(fit.flatMap(f=>f.sp))||8, gaps=fit.slice(1).map((f,i)=>f.mv-fit[i].mv), gmed=med(gaps)||sp;
+  /* rows as sorted (u,v) lists */
+  let R=Object.entries(rows).map(([k,r])=>({row:k,q:r.map(UV).sort((a,b)=>a[0]-b[0])}));
+  const sp=med(R.flatMap(r=>r.q.slice(1).map((p,i)=>p[0]-r.q[i][0])).filter(d=>d>1))||9;
+  const mvOf=r=>r.q.reduce((a,p)=>a+p[1],0)/r.q.length;
+  R.forEach(r=>r.mv=mvOf(r)); R.sort((a,b)=>a.mv-b.mv);
+  let gmed=med(R.slice(1).map((r,i)=>r.mv-R[i].mv))||sp*0.87;
+  /* split rows whose trees zigzag between two lines */
+  const issues=[], R2=[];
+  R.forEach(r=>{
+    const vs=r.q.map(p=>p[1]), m=r.mv;
+    const lo=r.q.filter(p=>p[1]<m), hi=r.q.filter(p=>p[1]>=m);
+    if(lo.length>=2&&hi.length>=2){
+      const ml=lo.reduce((a,p)=>a+p[1],0)/lo.length, mh=hi.reduce((a,p)=>a+p[1],0)/hi.length;
+      const sdl=Math.sqrt(lo.reduce((a,p)=>a+(p[1]-ml)**2,0)/lo.length), sdh=Math.sqrt(hi.reduce((a,p)=>a+(p[1]-mh)**2,0)/hi.length);
+      if(mh-ml>0.55*gmed&&Math.max(sdl,sdh)<0.25*(mh-ml)){
+        issues.push(`Row ${r.row}: its trees zigzag between two lines ${(mh-ml).toFixed(1)} m apart, so it is probably two rows saved with the same row number. The paths treat it as two rows; fix the row numbers to make it permanent.`);
+        R2.push({row:r.row+'a',q:lo,mv:ml,split:true},{row:r.row+'b',q:hi,mv:mh,split:true}); return;
+      }
+    }
+    if(r.q.length===1) issues.push(`Row ${r.row} has only 1 tree.`);
+    R2.push(r);
+  });
+  R=R2.sort((a,b)=>a.mv-b.mv);
+  gmed=med(R.slice(1).map((r,i)=>r.mv-R[i].mv))||gmed;
+  R.forEach(r=>{ const q=r.q, n=q.length, mu=q.reduce((a,p)=>a+p[0],0)/n;
+    let suu=0,suv=0; q.forEach(([u,v])=>{ suu+=(u-mu)**2; suv+=(u-mu)*(v-r.mv); }); r.b=n>1&&suu>0?suv/suu:0;
+    r.u0=q[0][0]; r.u1=q[n-1][0]; });
+  /* holes inside rows (open areas) */
+  const holes=[]; R.forEach(r=>{ for(let i=1;i<r.q.length;i++){ const g=r.q[i][0]-r.q[i-1][0]; if(g>3*sp) holes.push([r.row,g]); } });
+  if(holes.length){ const rs=holes.map(h=>parseInt(h[0])).filter(isFinite), gs=holes.map(h=>h[1]);
+    issues.push(`Row${holes.length>1?'s':''} ${Math.min(...rs)}${holes.length>1?'–'+Math.max(...rs):''}: ${holes.length>1?Math.round(Math.min(...gs))+'–':''}${Math.round(Math.max(...gs))} m with no trees inside the row (open area or road?). Paths are dashed there.`); }
+  /* local position of a row at u: weighted line through nearby trees */
+  const W=1.6*sp;
+  const near=(r,u)=>{ let best=Infinity; for(const p of r.q){ const d=Math.abs(p[0]-u); if(d<best) best=d; } return best; };
+  const vAt=(r,u)=>{
+    let sw=0,su=0,sv=0,suu=0,suv=0;
+    for(const [pu,pv] of r.q){ const d=Math.abs(pu-u); if(d>W) continue; const w=1-d/W+0.05; sw+=w; su+=w*pu; sv+=w*pv; }
+    if(sw>0){ const mu=su/sw, mv=sv/sw; let n=0;
+      for(const [pu,pv] of r.q){ const d=Math.abs(pu-u); if(d>W) continue; const w=1-d/W+0.05; suu+=w*(pu-mu)**2; suv+=w*(pu-mu)*(pv-mv); n++; }
+      const b=n>1&&suu>sp*sp*0.05?suv/suu:r.b; return mv+b*(u-mu); }
+    /* no tree nearby: from the nearest tree, along the row's general slope */
+    let bp=r.q[0]; for(const p of r.q) if(Math.abs(p[0]-u)<Math.abs(bp[0]-u)) bp=p;
+    return bp[1]+r.b*(u-bp[0]);
+  };
   const paths=[];
-  for(let i=0;i<fit.length-1;i++){
-    const A=fit[i],B=fit[i+1], g=B.mv-A.mv; if(g<=0.5||g>2.2*gmed) continue;
-    const u0=Math.min(A.u0,B.u0)-sp/2, u1=Math.max(A.u1,B.u1)+sp/2;
-    const pt=u=>{ const v=((A.a+A.b*u)+(B.a+B.b*u))/2; return toLL(u*dx+v*nx,u*dy+v*ny); };
-    paths.push({i,a:pt(u0),b:pt(u1),len:u1-u0,label:'Between rows '+[A.row,B.row].sort((x,y)=>x-y).join(' and ')});
+  for(let i=0;i<R.length-1;i++){
+    const A=R[i],B=R[i+1], g=B.mv-A.mv; if(g<=0.5||g>2.2*gmed) continue;
+    const u0=Math.min(A.u0,B.u0)-sp/2, u1=Math.max(A.u1,B.u1)+sp/2, step=sp/2;
+    const st=[]; for(let u=u0;u<u1+step*0.01;u+=step) st.push(Math.min(u,u1));
+    const S=st.map(u=>{ const pa=near(A,u), pb=near(B,u), va=vAt(A,u), vb=vAt(B,u); return {u,pa,pb,va,vb,both:pa<=W&&pb<=W,gap:pa>W&&pb>W}; });
+    /* row-to-row distance where both rows have trees, carried over to where only one does */
+    let last=null; S.forEach(s=>{ if(s.both){ s.D=s.vb-s.va; last=s.D; } else s.D=last; });
+    last=null; for(let k=S.length-1;k>=0;k--){ if(S[k].both) last=S[k].D; else if(S[k].D==null) S[k].D=last; }
+    S.forEach(s=>{ if(s.D==null||s.D<=0.5||s.D>2.5*gmed) s.D=g; s.v=s.both?(s.va+s.vb)/2:(s.pa<=s.pb?s.va+s.D/2:s.vb-s.D/2); });
+    for(let pass=0;pass<2;pass++){ const v=S.map(s=>s.v); for(let k=1;k<S.length-1;k++) S[k].v=(v[k-1]+2*v[k]+v[k+1])/4; }
+    while(S.length>2&&S[0].gap) S.shift(); while(S.length>2&&S[S.length-1].gap) S.pop();
+    if(S.length<2) continue;
+    const pts=S.map(s=>XY(s.u,s.v)), gap=S.slice(1).map((s,k)=>s.gap&&S[k].gap);
+    const len=S[S.length-1].u-S[0].u;
+    const lab=[A.row,B.row].map(String).sort((x,y)=>parseFloat(x)-parseFloat(y)||x.localeCompare(y));
+    paths.push({i,pts,gap,a:pts[0],b:pts[pts.length-1],len,label:'Between rows '+lab.join(' and ')});
   }
-  /* join the path ends on each side, only across neighbouring gaps */
-  const ends=[];
-  for(let k=1;k<paths.length;k++) if(paths[k].i===paths[k-1].i+1){ ends.push([paths[k-1].a,paths[k].a]); ends.push([paths[k-1].b,paths[k].b]); }
-  return {paths,ends};
+  /* join path ends with the neighbouring path's end when they are close */
+  const ends=[], maxJoin=3*sp, dm=(p,q)=>hav(p[0],p[1],q[0],q[1]);
+  for(let k=1;k<paths.length;k++) if(paths[k].i===paths[k-1].i+1){
+    if(dm(paths[k-1].a,paths[k].a)<=maxJoin) ends.push([paths[k-1].a,paths[k].a]);
+    if(dm(paths[k-1].b,paths[k].b)<=maxJoin) ends.push([paths[k-1].b,paths[k].b]);
+  }
+  return {paths,ends,issues,sp,gmed};
 }
 function drawPaths(trees,z){
   const {paths,ends}=rowPaths(trees); if(!paths.length) return;
-  const w=z>=19?7:z>=17?5:3, lines=paths.map(p=>[p.a,p.b]).concat(ends);
-  /* Google-Maps style: dark blue casing under a lighter blue line */
-  lines.forEach(l=>L.polyline(l,{color:'#1c56c7',weight:w+3,opacity:.95,lineCap:'round',lineJoin:'round',interactive:false}).addTo(layer));
-  lines.forEach(l=>L.polyline(l,{color:'#4b8ef7',weight:w,opacity:1,lineCap:'round',lineJoin:'round',interactive:false}).addTo(layer));
-  paths.forEach(p=>L.polyline([p.a,p.b],{opacity:0,weight:w+10,bubblingMouseEvents:true})
-    .bindTooltip(`${p.label} · ${Math.round(p.len)} m`,{sticky:true}).addTo(layer));
+  /* drawn to scale: about 1.8 m wide on the ground */
+  const lat=paths[0].a[0], mpp=156543.03*Math.cos(lat*Math.PI/180)/Math.pow(2,z);
+  const w=Math.max(2,Math.min(12,1.8/mpp)), cw=w+2;
+  const solid=[], dashed=[];
+  paths.forEach(p=>{ let run=[p.pts[0]], g=p.gap[0];
+    for(let k=1;k<p.pts.length;k++){ if(p.gap[k-1]!==g){ (g?dashed:solid).push(run); run=[p.pts[k-1]]; g=p.gap[k-1]; } run.push(p.pts[k]); }
+    (g?dashed:solid).push(run); });
+  /* Google-Maps style: dark blue edge under a lighter blue line; open areas dashed */
+  solid.concat(ends).forEach(l=>L.polyline(l,{color:'#1c56c7',weight:cw,opacity:.9,lineCap:'round',lineJoin:'round',interactive:false}).addTo(layer));
+  solid.forEach(l=>L.polyline(l,{color:'#4b8ef7',weight:w,opacity:1,lineCap:'round',lineJoin:'round',interactive:false}).addTo(layer));
+  ends.forEach(l=>L.polyline(l,{color:'#7fb0fa',weight:Math.max(1.5,w*0.7),opacity:1,lineCap:'round',interactive:false}).addTo(layer));
+  dashed.forEach(l=>L.polyline(l,{color:'#4b8ef7',weight:Math.max(1.5,w*0.8),opacity:.9,dashArray:`${Math.max(3,w)} ${Math.max(5,w*1.8)}`,interactive:false}).addTo(layer));
+  paths.forEach(p=>L.polyline(p.pts,{opacity:0,weight:w+10,bubblingMouseEvents:true})
+    .bindTooltip(`${p.label} · ${Math.round(p.len)} m`+(p.gap.some(Boolean)?' (dashed part: no trees nearby)':''),{sticky:true}).addTo(layer));
 }
 $('#tglBuf').onclick=()=>{
   showBuf=!showBuf;
@@ -1008,11 +1080,20 @@ function trkNet(trees){
   const xy=(la,lo)=>[(lo-lng0)*kx,(la-lat0)*ky], ll=([x,y])=>[lat0+y/ky,lng0+x/kx];
   const {paths,ends}=rowPaths(trees); if(!paths.length) return null;
   const nodes=[], key=new Map(), node=p=>{ const k=Math.round(p[0]*5)+','+Math.round(p[1]*5); if(!key.has(k)){ key.set(k,nodes.length); nodes.push(p); } return key.get(k); };
-  const segs=paths.map(p=>[p.a,p.b]).concat(ends).map(([a,b])=>{ const A=xy(a[0],a[1]),B=xy(b[0],b[1]); return {A,B,ia:node(A),ib:node(B),len:Math.hypot(B[0]-A[0],B[1]-A[1])}; }).filter(s=>s.len>0.1);
-  const n=nodes.length, D=[...Array(n)].map((_,i)=>[...Array(n)].map((_,j)=>i===j?0:Infinity)), NX=[...Array(n)].map((_,i)=>[...Array(n)].map((_,j)=>j));
-  segs.forEach(s=>{ if(s.len<D[s.ia][s.ib]){ D[s.ia][s.ib]=D[s.ib][s.ia]=s.len; } });
-  for(let k=0;k<n;k++) for(let i=0;i<n;i++){ const dik=D[i][k]; if(dik===Infinity) continue; for(let j=0;j<n;j++){ const v=dik+D[k][j]; if(v<D[i][j]){ D[i][j]=v; NX[i][j]=NX[i][k]; } } }
-  return {xy,ll,nodes,segs,D,NX};
+  const segs=paths.flatMap(p=>p.pts.slice(1).map((q,k)=>[p.pts[k],q])).concat(ends).map(([a,b])=>{ const A=xy(a[0],a[1]),B=xy(b[0],b[1]); return {A,B,ia:node(A),ib:node(B),len:Math.hypot(B[0]-A[0],B[1]-A[1])}; }).filter(s=>s.len>0.1);
+  /* shortest routes along the paths, worked out per start point only when needed (Dijkstra) */
+  const n=nodes.length, adj=[...Array(n)].map(()=>[]);
+  segs.forEach(s=>{ adj[s.ia].push([s.ib,s.len]); adj[s.ib].push([s.ia,s.len]); });
+  const cache=new Map();
+  const from=src=>{
+    if(cache.has(src)) return cache.get(src);
+    const d=new Float64Array(n).fill(Infinity), prev=new Int32Array(n).fill(-1), h=[[0,src]]; d[src]=0;
+    const push=x=>{ h.push(x); let i=h.length-1; while(i>0){ const p=(i-1)>>1; if(h[p][0]<=h[i][0]) break; [h[p],h[i]]=[h[i],h[p]]; i=p; } };
+    const pop=()=>{ const top=h[0], e=h.pop(); if(h.length){ h[0]=e; let i=0; for(;;){ const l=2*i+1,r=l+1; let m=i; if(l<h.length&&h[l][0]<h[m][0]) m=l; if(r<h.length&&h[r][0]<h[m][0]) m=r; if(m===i) break; [h[m],h[i]]=[h[i],h[m]]; i=m; } } return top; };
+    while(h.length){ const [du,u]=pop(); if(du>d[u]) continue; for(const [v,w] of adj[u]){ const nd=du+w; if(nd<d[v]){ d[v]=nd; prev[v]=u; push([nd,v]); } } }
+    const res={d,prev}; cache.set(src,res); return res;
+  };
+  return {xy,ll,nodes,segs,from};
 }
 function trkCands(net,P,maxD,keep=8){
   const out=[];
@@ -1030,10 +1111,13 @@ function trkRoute(net,c1,c2){
   if(c1.si===c2.si) return {d:Math.abs(c1.t-c2.t)*s1.len,via:[]};
   let best={d:Infinity,via:[]};
   [[s1.ia,c1.t*s1.len],[s1.ib,(1-c1.t)*s1.len]].forEach(([e1,d1])=>[[s2.ia,c2.t*s2.len],[s2.ib,(1-c2.t)*s2.len]].forEach(([e2,d2])=>{
-    const d=d1+net.D[e1][e2]+d2; if(d<best.d) best={d,e1,e2};
+    const d=d1+net.from(e1).d[e2]+d2; if(d<best.d) best={d,e1,e2};
   }));
   if(best.d===Infinity) return best;
-  const via=[best.e1]; let u=best.e1; while(u!==best.e2&&via.length<500){ u=net.NX[u][best.e2]; via.push(u); }
+  /* walk back from the end to the start along the shortest-route tree of the start point */
+  const pv=net.from(best.e1).prev, via=[]; let u=best.e2;
+  while(u!==-1&&u!==best.e1&&via.length<5000){ via.push(u); u=pv[u]; }
+  via.push(best.e1); via.reverse();
   return {d:best.d,via};
 }
 /* Smooth the GPS points over time before snapping (constant-speed Kalman filter + RTS smoother,
@@ -1277,6 +1361,7 @@ function side(){
     let ver=0, rej=0; b.trees.forEach(t=>{ const k=stageKey(t); if(k==='X') rej++; else if(k!=='none') ver++; });
     el.innerHTML=`<h3>${esc(b.name)}</h3>
     <p>${b.trees.length} trees · ${b.rows} rows · ${b.trees.filter(x=>x.id).length} assigned Tree IDs</p>
+    ${(()=>{ const is=showPaths?rowPaths(b.trees).issues:[]; return is.length?`<div style="background:var(--soft);border-left:3px solid #f59e0b;padding:8px;border-radius:6px;margin-bottom:8px;font-size:12.5px"><b>🛣 Path check</b><ul style="margin:4px 0 0 16px;padding:0">${is.slice(0,6).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''; })()}
     <div style="background:var(--okbg);padding:8px;border-radius:6px;margin-bottom:8px">
       <b>Field verification (QR + GPS ≤ ${CFG.tol} m):</b><br>
       ✔ Verified: <b>${ver}</b> &nbsp; 🟣 GPS rejected: <b>${rej}</b>
