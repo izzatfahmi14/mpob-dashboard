@@ -840,7 +840,7 @@ function renderTable(){
       <td><b>#${t.no}</b></td><td>${t.row}</td><td>${t.pos}</td>
       <td><input data-no="${t.no}" data-f="id" value="${esc(t.id)}" placeholder="Enter ID..."></td>
       <td><input data-no="${t.no}" data-f="rfid" value="${esc(t.rfid)}" placeholder="Scan RFID..."></td>
-      <td><input data-no="${t.no}" data-f="qr" value="${esc(t.qr)}" placeholder="HS-0001"></td>
+      <td><input data-no="${t.no}" data-f="qr" value="${esc(t.qr)}" placeholder="${esc(qrPre(b))}0001"></td>
       <td>${s?`<span style="color:${s.c==='#facc15'?'#ca8a04':s.c}">● ${s.l}</span>`:'–'}</td>
       <td>${gpsTxt(t)}</td>
       <td>${r?r.bunch_count:'–'}</td><td>${r?wsum(r).toFixed(1):'–'}</td>
@@ -854,7 +854,7 @@ $('#data-table').addEventListener('change',e=>{
     pushHist();
     const no=+e.target.dataset.no, f=e.target.dataset.f, val=e.target.value.trim();
     const t=blk().trees.find(x=>x.no===no);
-    if(t){ t[f]=f==='rfid'?val.toUpperCase():val; save(); msg(`Auto-saved Tree #${no} ${f.toUpperCase()}`);
+    if(t){ t[f]=f==='rfid'?val.toUpperCase():f==='qr'?qrJoin(qrPre(blk()),val):val; if(f==='qr') e.target.value=t.qr; save(); msg(`Auto-saved Tree #${no} ${f.toUpperCase()}`);
       const i=e.target; i.classList.add('fsaved'); setTimeout(()=>i.classList.remove('fsaved'),1600); }
   }
 });
@@ -1402,6 +1402,11 @@ $('#cl').onclick=()=>{
 };
 
 /* ---------- Sidebar ---------- */
+/* QR prefix, remembered per block (default PS-). Typing just the number saves prefix + number;
+   a full code that already starts with the prefix (e.g. from a scanner) is kept as it is. */
+const qrPre=b=>b.qrPrefix!=null?b.qrPrefix:'PS-';
+const qrJoin=(pre,v)=>{ v=String(v||'').trim(); if(!v) return ''; return pre&&!v.toUpperCase().startsWith(pre.toUpperCase())?pre+v:v; };
+const qrPart=(pre,q)=>{ q=String(q||''); return pre&&q.toUpperCase().startsWith(pre.toUpperCase())?q.slice(pre.length):q; };
 function side(){
   if(isTableView) return;
   const b=blk(), el=$('#side');
@@ -1445,7 +1450,11 @@ function side(){
   <button class="b" id="getGpsLocal" style="margin-bottom:12px;width:100%;justify-content:center">📍 Snap to My Location (GPS)</button>
   <label>Tree ID <input id="eid" value="${esc(t.id)}" placeholder="${b.code}-${String(t.no).padStart(4,'0')}"></label>
   <label>RFID Card <input id="erf" value="${esc(t.rfid)}"></label>
-  <label>QR Code <input id="eqr" value="${esc(t.qr)}" placeholder="HS-0001"></label>
+  <label>QR Code
+    <span style="display:flex;gap:6px;margin-top:3px">
+      <input id="eqp" value="${esc(qrPre(b))}" title="QR prefix for this block (added in front of the number)" style="width:64px;flex:none;text-align:center;font-weight:600">
+      <input id="eqr" value="${esc(qrPart(qrPre(b),t.qr))}" placeholder="0001" style="flex:1;min-width:0">
+    </span></label>
   <div class="r">
     <button class="b p" id="sv">Save</button>
     <button class="b" id="sn">Save &amp; Next #</button>
@@ -1459,12 +1468,14 @@ function side(){
   </div>
   <p class="h">Recent: ${rd}</p>${rfBox(t)}`;
   $('#getGpsLocal').onclick=handleGpsSnap;
+  $('#eqp').addEventListener('change',e=>{ b.qrPrefix=e.target.value.trim(); save(); });
   const F=['#eid','#erf','#eqr'];
   F.forEach(id=>{ const i=$(id); i.classList.toggle('ffill',!!i.value.trim());
     i.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); sv(0); } }); });
   function sv(nx){
     pushHist();
-    t.id=$('#eid').value.trim(); t.rfid=$('#erf').value.trim().toUpperCase(); t.qr=$('#eqr').value.trim();
+    b.qrPrefix=$('#eqp').value.trim();
+    t.id=$('#eid').value.trim(); t.rfid=$('#erf').value.trim().toUpperCase(); t.qr=qrJoin(b.qrPrefix,$('#eqr').value);
     save();
     if(nx){ const n=b.trees.find(x=>x.no==t.no+1); if(n){ sel=[n.no]; side.saved={from:t.no,to:n.no}; if(!b.locked) map.panInside([n.lat,n.lng],{padding:[80,80]}); draw(); side(); setTimeout(()=>$('#eid')&&$('#eid').focus(),30); return; } }
     draw(); side();
