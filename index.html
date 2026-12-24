@@ -443,6 +443,7 @@ body.locked .app{display:none}
   <button class="b" data-m="row">Draw Line</button>
   <button class="b" id="tglLines">Line: Visible</button>
   <button class="b" id="tglPaths" title="One walking route from tree 1 to the last tree, zig-zagging lane by lane between the rows">🛣 Route: On</button>
+  <select id="pathPat" style="width:auto" title="Which gaps between rows are harvest paths. Click a lane on the map (Select Tree mode) to change single lanes."><option value="all">Paths: every gap</option><option value="odd">Paths: every other gap (from lane 1)</option><option value="even">Paths: every other gap (from lane 2)</option></select>
   <button class="b" id="tglBuf">⭕ GPS Zones: Off</button>
   <button class="b" id="tglTrack" title="Follow a person walking: GPS points are corrected onto the paths between the rows">📍 Track: Off</button>
   <span style="border-left:1px solid var(--bd);height:20px;margin:0 4px"></span>
@@ -863,7 +864,7 @@ $('#data-table').addEventListener('change',e=>{
 function load(){
   const b=blk(); setLock(false); sel=[]; pend=[]; pl.clearLayers();
   showLines=b.showLines!==undefined?b.showLines:true; updateLineBtn();
-  showPaths=b.showPaths!==undefined?b.showPaths:true; updatePathBtn();
+  showPaths=b.showPaths!==undefined?b.showPaths:true; updatePathBtn(); $('#pathPat').value=b.pathPattern||'all';
   if(b.view) map.setView(b.view.c,b.view.z,{animate:false});
   else if(b.trees.length) map.fitBounds(L.latLngBounds(b.trees.map(t=>[t.lat,t.lng])));
   if(b.locked) setLock(true);
@@ -898,6 +899,7 @@ function updatePathBtn(){
   $('#tglPaths').textContent=showPaths?'🛣 Route: On':'🛣 Route: Off';
   $('#tglPaths').classList.toggle('on',showPaths);
 }
+$('#pathPat').onchange=e=>{ const b=blk(); b.pathPattern=e.target.value; save(); draw(); side(); };
 $('#tglPaths').onclick=()=>{ showPaths=!showPaths; blk().showPaths=showPaths; save(); updatePathBtn(); draw(); };
 
 /* ---------- Walking paths between tree rows ----------
@@ -912,14 +914,16 @@ $('#tglPaths').onclick=()=>{ showPaths=!showPaths; blk().showPaths=showPaths; sa
    - Path ends are joined to the neighbouring path's end only when they are close.
    - Gaps between rows much wider than normal get no path. */
 let _rpCache={k:null,v:null};
-function rowPaths(trees){
+function rowPaths(trees,b=blk()){
   const ok=trees.filter(t=>isFinite(t.lat)&&isFinite(t.lng));
-  const ck=ok.map(t=>t.row+':'+t.lat.toFixed(7)+','+t.lng.toFixed(7)).join('|');
-  if(_rpCache.k===ck) return _rpCache.v;
-  const out=rowPathsCompute(ok); _rpCache={k:ck,v:out}; return out;
+  const ck=ok.map(t=>t.row+':'+t.no+':'+t.lat.toFixed(7)+','+t.lng.toFixed(7)).join('|');
+  if(_rpCache.k!==ck) _rpCache={k:ck,v:rowPathsCompute(ok),rk:null};
+  const G=_rpCache.v, rk=JSON.stringify([(b&&b.pathPattern)||'all',(b&&b.pathToggle)||{}]);
+  if(_rpCache.rk!==rk||!G.route){ G.route=G.paths?buildRoute(G,b):{pts:[],type:[],lanes:[],len:0}; _rpCache.rk=rk; }
+  return G;
 }
 function rowPathsCompute(trees){
-  const none={paths:[],ends:[],issues:[],proj:null};
+  const none={paths:[],order:[],ends:[],issues:[],proj:null,route:{pts:[],type:[],lanes:[],len:0}};
   const rows={}; trees.forEach(t=>(rows[t.row]=rows[t.row]||[]).push(t));
   if(Object.keys(rows).length<2) return none;
   const lat0=trees.reduce((a,t)=>a+t.lat,0)/trees.length, lng0=trees.reduce((a,t)=>a+t.lng,0)/trees.length;
@@ -995,36 +999,71 @@ function rowPathsCompute(trees){
     const pts=S.map(s=>XY(s.u,s.v)), gap=S.slice(1).map((s,k)=>s.gap&&S[k].gap);
     const len=S[S.length-1].u-S[0].u;
     const lab=[A.row,B.row].map(String).sort((x,y)=>parseFloat(x)-parseFloat(y)||x.localeCompare(y));
-    paths.push({i,pts,gap,a:pts[0],b:pts[pts.length-1],len,label:'Between rows '+lab.join(' and ')});
+    paths.push({i,pts,gap,a:pts[0],b:pts[pts.length-1],len,key:lab.join('|'),label:'Between rows '+lab.join(' and ')});
   }
-  /* ONE route: start at the lane next to the lowest tree number, walk it to the far end,
-     turn into the next lane at that end, walk back, and so on in row order (zig-zag).
-     Each lane is joined only to the next lane, alternating sides, so it is a single path
-     from START to END. */
+  /* lane order for the route: start at the lane next to the lowest tree number, then row by row */
   const byNo=trees.filter(t=>isFinite(+t.no)).sort((a,b)=>a.no-b.no), t1=byNo[0], tN=byNo[byNo.length-1];
   const rowIdx=t=>R.findIndex(r=>String(r.row)===String(t.row)||String(r.row).replace(/[ab]$/,'')===String(t.row));
-  let order=paths.slice();
+  const order=paths.slice();
   if(t1&&rowIdx(t1)>(R.length-1)/2) order.reverse();
-  const route={pts:[],type:[],lanes:[],len:0,start:t1,end:tN};
-  if(order.length){
-    const d=(p,t)=>hav(p[0],p[1],t.lat,t.lng);
-    let fwd=t1?d(order[0].a,t1)<=d(order[0].b,t1):true;
-    order.forEach((p,k)=>{
-      const P=fwd?p.pts:p.pts.slice().reverse(), G=fwd?p.gap:p.gap.slice().reverse();
-      if(route.pts.length){ route.type.push('turn'); }
-      const i0=route.pts.length; route.pts.push(...P); G.forEach(g=>route.type.push(g?'gap':'lane'));
-      route.lanes.push({n:k+1,label:p.label,from:i0,to:route.pts.length-1,len:p.len});
+  order.forEach((p,k)=>p.lane=k+1);
+  return {paths,order,ends:[],t1,tN,issues,sp,gmed};
+}
+/* Which lanes are harvest paths. Pattern per block (all gaps / every other gap), and lanes the
+   user clicked override the pattern (b.pathToggle[key] = true path, false frond stack). */
+const PATH_PAT={all:'Paths: every gap',odd:'Paths: every other gap (from lane 1)',even:'Paths: every other gap (from lane 2)'};
+function laneUsed(b,p){
+  const t=b&&b.pathToggle; if(t&&p.key in t) return t[p.key];
+  const pat=(b&&b.pathPattern)||'all';
+  return pat==='odd'?p.lane%2===1:pat==='even'?p.lane%2===0:true;
+}
+/* ONE route over the harvest paths only: walk the first path to the far end, turn (across any frond
+   gap) into the next harvest path, walk back, and so on. Each path is joined only to the next one,
+   alternating sides, so it is a single line from START to END. */
+function buildRoute(G,b){
+  const route={pts:[],type:[],lanes:[],len:0,start:G.t1,end:G.tN};
+  const use=G.order.filter(p=>laneUsed(b,p));
+  if(use.length){
+    const d=(p,t)=>hav(p[0],p[1],t.lat,t.lng), t1=G.t1;
+    let fwd=t1?d(use[0].a,t1)<=d(use[0].b,t1):true;
+    use.forEach((p,k)=>{
+      const P=fwd?p.pts:p.pts.slice().reverse(), Gp=fwd?p.gap:p.gap.slice().reverse();
+      if(route.pts.length) route.type.push('turn');
+      const i0=route.pts.length; route.pts.push(...P); Gp.forEach(g=>route.type.push(g?'gap':'lane'));
+      route.lanes.push({n:k+1,lane:p.lane,key:p.key,label:p.label,from:i0,to:route.pts.length-1,len:p.len});
       fwd=!fwd;
     });
     for(let k=1;k<route.pts.length;k++) route.len+=hav(route.pts[k-1][0],route.pts[k-1][1],route.pts[k][0],route.pts[k][1]);
   }
-  return {paths,ends:[],route,issues,sp,gmed};
+  return route;
+}
+function toggleLane(p){
+  const b=blk(), now=laneUsed(b,p), want=!now;
+  b.pathToggle=b.pathToggle||{};
+  const def=laneUsed({pathPattern:b.pathPattern},p);
+  if(want===def) delete b.pathToggle[p.key]; else b.pathToggle[p.key]=want;
+  save(); draw(); side();
+  msg(`Lane ${p.lane} (${p.label.replace('Between ','')}): ${want?'harvest path':'frond stack, route skips it'}`);
 }
 function drawPaths(trees,z){
-  const {paths,route}=rowPaths(trees); if(!paths.length||route.pts.length<2) return;
+  const b=blk(), G=rowPaths(trees), {paths}=G; if(!paths.length) return;
+  const route=G.route, lat=paths[0].a[0], mpp=156543.03*Math.cos(lat*Math.PI/180)/Math.pow(2,z);
   /* drawn to scale: about 1.8 m wide on the ground */
-  const P=route.pts, lat=P[0][0], mpp=156543.03*Math.cos(lat*Math.PI/180)/Math.pow(2,z);
   const w=Math.max(2,Math.min(12,1.8/mpp)), cw=w+2;
+  /* frond-stack lanes: thin brown dashes, not part of the route */
+  G.order.filter(p=>!laneUsed(b,p)).forEach(p=>L.polyline(p.pts,{color:'#a16207',weight:Math.max(1.5,w*0.55),opacity:.95,dashArray:`${Math.max(2,w*0.8)} ${Math.max(4,w*1.4)}`,interactive:false}).addTo(layer));
+  /* every lane can be clicked (Select Tree mode) to switch between harvest path and frond stack */
+  const ri=new Map(route.lanes.map(l=>[l.key,l]));
+  G.order.forEach(p=>{
+    const l=ri.get(p.key), used=!!l;
+    L.polyline(p.pts,{opacity:0,weight:w+12,bubblingMouseEvents:true})
+      .bindTooltip(used?`Path ${l.n} of ${route.lanes.length} · lane ${p.lane} · ${p.label} · ${Math.round(p.len)} m<br><span style="opacity:.75">Click to mark as frond stack</span>`
+                       :`🟫 Frond stack · lane ${p.lane} · ${p.label}<br><span style="opacity:.75">Click to use as harvest path</span>`,{sticky:true})
+      .on('click',e=>{ if(mode!=='sel') return; L.DomEvent.stop(e); toggleLane(p); })
+      .addTo(layer);
+  });
+  if(route.pts.length<2) return;
+  const P=route.pts;
   /* split the route into solid parts and dashed parts (open areas with no trees nearby) */
   const solid=[], dashed=[]; let run=[P[0]], dsh=route.type[0]==='gap';
   for(let k=1;k<P.length;k++){ const g=route.type[k-1]==='gap'; if(g!==dsh){ (dsh?dashed:solid).push(run); run=[P[k-1]]; dsh=g; } run.push(P[k]); }
@@ -1042,9 +1081,6 @@ function drawPaths(trees,z){
       L.marker([a[0]+(c[0]-a[0])*f,a[1]+(c[1]-a[1])*f],{interactive:false,keyboard:false,icon:L.divIcon({className:'trk-arrow rt-arrow',iconSize:[12,12],html:`<i style="transform:rotate(${brg}deg)"></i>`})}).addTo(layer); }
     acc=(acc+d)%30;
   }
-  /* hover a lane to see where you are on the route */
-  route.lanes.forEach(l=>L.polyline(P.slice(l.from,l.to+1),{opacity:0,weight:w+10,bubblingMouseEvents:true})
-    .bindTooltip(`Lane ${l.n} of ${route.lanes.length} · ${l.label} · ${Math.round(l.len)} m`,{sticky:true}).addTo(layer));
   /* START and END */
   const pin=(p,txt,col)=>L.marker(p,{keyboard:false,icon:L.divIcon({className:'rt-pin',iconSize:null,html:`<span style="background:${col}">${txt}</span>`})}).addTo(layer);
   pin(P[0],'START'+(route.start?` · tree ${route.start.no}`:''),'#16a34a');
@@ -1296,7 +1332,7 @@ function trkFilt(useTime=true){
 function drawTrack(b,z){
   const near=trkNear(b), fixes=trkPool().filter(x=>near(x)&&trkFilt()(x)).sort((a,c)=>new Date(a.created_at)-new Date(c.created_at));
   const sigma=Math.max(2,+$('#trkSig').value||10);
-  const ck=b.name+'|'+b.trees.length+'|'+sigma+'|'+fixes.map(x=>x.id).join(',');
+  const ck=b.name+'|'+b.trees.length+'|'+sigma+'|'+JSON.stringify([b.pathPattern||'all',b.pathToggle||{}])+'|'+fixes.map(x=>x.id).join(',');
   const M=TRK.cache&&TRK.cache.k===ck?TRK.cache.m:(fixes.length?matchTrack(b.trees,fixes,sigma):null);
   TRK.cache={k:ck,m:M};
   const info=$('#trkInfo');
@@ -1415,7 +1451,13 @@ function side(){
     let ver=0, rej=0; b.trees.forEach(t=>{ const k=stageKey(t); if(k==='X') rej++; else if(k!=='none') ver++; });
     el.innerHTML=`<h3>${esc(b.name)}</h3>
     <p>${b.trees.length} trees · ${b.rows} rows · ${b.trees.filter(x=>x.id).length} assigned Tree IDs</p>
-    ${(()=>{ const is=showPaths?rowPaths(b.trees).issues:[]; return is.length?`<div style="background:var(--soft);border-left:3px solid #f59e0b;padding:8px;border-radius:6px;margin-bottom:8px;font-size:12.5px"><b>🛣 Path check</b><ul style="margin:4px 0 0 16px;padding:0">${is.slice(0,6).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''; })()}
+    ${(()=>{ if(!showPaths) return ''; const G=rowPaths(b.trees,b); if(!G.paths.length) return '';
+      const nu=G.route.lanes.length, nf=G.order.length-nu, nt=Object.keys(b.pathToggle||{}).length;
+      return `<div style="background:var(--soft);border-left:3px solid #4b8ef7;padding:8px;border-radius:6px;margin-bottom:8px;font-size:12.5px">
+        <b>🛣 Route:</b> ${nu} harvest path${nu==1?'':'s'}${nf?` · ${nf} frond gap${nf==1?'':'s'}`:''} · ${(G.route.len/1000).toFixed(2)} km<br>
+        <span class="h">Click a lane on the map (Select Tree mode) to switch it between harvest path and 🟫 frond stack.</span>
+        ${nt?`<br><a href="#" id="rtClr">Undo my ${nt} lane change${nt==1?'':'s'}</a>`:''}</div>`; })()}
+    ${(()=>{ const is=showPaths?rowPaths(b.trees,b).issues:[]; return is.length?`<div style="background:var(--soft);border-left:3px solid #f59e0b;padding:8px;border-radius:6px;margin-bottom:8px;font-size:12.5px"><b>🛣 Path check</b><ul style="margin:4px 0 0 16px;padding:0">${is.slice(0,6).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''; })()}
     <div style="background:var(--okbg);padding:8px;border-radius:6px;margin-bottom:8px">
       <b>Field verification (QR + GPS ≤ ${CFG.tol} m):</b><br>
       ✔ Verified: <b>${ver}</b> &nbsp; 🟣 GPS rejected: <b>${rej}</b>
@@ -1432,7 +1474,9 @@ function side(){
       • <b>Data entry:</b> use the Bulk Data Table to type or scan RFIDs.<br>
       • <b>Colour rule:</b> a tree only changes colour when the upload's QR matches <u>and</u> its GPS is within the tolerance (header).
     </p>`;
-    $('#getGpsGlobal').onclick=handleGpsSnap; return;
+    $('#getGpsGlobal').onclick=handleGpsSnap;
+    if($('#rtClr')) $('#rtClr').onclick=e=>{ e.preventDefault(); pushHist(); b.pathToggle={}; save(); draw(); side(); };
+    return;
   }
   if(sel.length>1){
     el.innerHTML=`<h3>${sel.length} Trees Selected</h3>
