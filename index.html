@@ -203,6 +203,9 @@ body.locked .app{display:none}
 #side input.ffill{border-left:3px solid #22c55e}
 #side input.fsaved,#data-table input.fsaved{border-color:#22c55e!important;background:rgba(34,197,94,.18)!important;transition:background .2s}
 .b.svok{background:#16a34a!important;border-color:#16a34a!important;color:#fff!important}
+.b.svwarn{background:#d97706!important;border-color:#d97706!important;color:#fff!important}
+#side input.fwarn,#data-table input.fwarn{border-color:#d97706!important;background:rgba(217,119,6,.15)!important}
+.svnote.svwarn{background:rgba(217,119,6,.15);color:#b45309}
 .svnote{background:rgba(34,197,94,.15);color:#15803d;border-radius:6px;padding:5px 8px;font-size:12.5px;font-weight:600;margin:0 0 8px}
 /* ---- Phone layout ---- */
 .menuBtn{display:none;margin-left:auto;background:rgba(255,255,255,.1);border:0;color:#fff;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
@@ -855,8 +858,8 @@ $('#data-table').addEventListener('change',e=>{
     pushHist();
     const no=+e.target.dataset.no, f=e.target.dataset.f, val=e.target.value.trim();
     const t=blk().trees.find(x=>x.no===no);
-    if(t){ t[f]=f==='rfid'?val.toUpperCase():f==='qr'?qrJoin(qrPre(blk()),val):val; if(f==='qr') e.target.value=t.qr; save(); msg(`Auto-saved Tree #${no} ${f.toUpperCase()}`);
-      const i=e.target; i.classList.add('fsaved'); setTimeout(()=>i.classList.remove('fsaved'),1600); }
+    if(t){ t[f]=f==='rfid'?val.toUpperCase():f==='qr'?qrJoin(qrPre(blk()),val):val; if(f==='qr') e.target.value=t.qr; save();
+      const i=e.target; pushTree(blk(),t).then(ok=>{ msg(ok?`☁ Saved Tree #${no} ${f.toUpperCase()}`:`Tree #${no} saved on this device only`); i.classList.add(ok?'fsaved':'fwarn'); setTimeout(()=>i.classList.remove('fsaved','fwarn'),ok?1600:4000); }); }
   }
 });
 
@@ -899,7 +902,7 @@ function updatePathBtn(){
   $('#tglPaths').textContent=showPaths?'🛣 Route: On':'🛣 Route: Off';
   $('#tglPaths').classList.toggle('on',showPaths);
 }
-$('#pathPat').onchange=e=>{ const b=blk(); b.pathPattern=e.target.value; save(); draw(); side(); };
+$('#pathPat').onchange=e=>{ const b=blk(); b.pathPattern=e.target.value; save(); draw(); side(); pushSettings(b,{pattern:b.pathPattern}); };
 $('#tglPaths').onclick=()=>{ showPaths=!showPaths; blk().showPaths=showPaths; save(); updatePathBtn(); draw(); };
 
 /* ---------- Walking paths between tree rows ----------
@@ -1043,6 +1046,7 @@ function toggleLane(p){
   const def=laneUsed({pathPattern:b.pathPattern},p);
   if(want===def) delete b.pathToggle[p.key]; else b.pathToggle[p.key]=want;
   save(); draw(); side();
+  pushSettings(b,want===def?{del:[p.key]}:{set:{[p.key]:want}});
   msg(`Lane ${p.lane} (${p.label.replace('Between ','')}): ${want?'harvest path':'frond stack, route skips it'}`);
 }
 function drawPaths(trees,z){
@@ -1475,7 +1479,7 @@ function side(){
       • <b>Colour rule:</b> a tree only changes colour when the upload's QR matches <u>and</u> its GPS is within the tolerance (header).
     </p>`;
     $('#getGpsGlobal').onclick=handleGpsSnap;
-    if($('#rtClr')) $('#rtClr').onclick=e=>{ e.preventDefault(); pushHist(); b.pathToggle={}; save(); draw(); side(); };
+    if($('#rtClr')) $('#rtClr').onclick=e=>{ e.preventDefault(); pushHist(); const keys=Object.keys(b.pathToggle||{}); b.pathToggle={}; save(); draw(); side(); if(keys.length) pushSettings(b,{del:keys}); };
     return;
   }
   if(sel.length>1){
@@ -1512,20 +1516,28 @@ function side(){
   </div>
   <p class="h">Recent: ${rd}</p>${rfBox(t)}`;
   $('#getGpsLocal').onclick=handleGpsSnap;
-  $('#eqp').addEventListener('change',e=>{ b.qrPrefix=e.target.value.trim(); save(); });
+  $('#eqp').addEventListener('change',e=>{ b.qrPrefix=e.target.value.trim(); save(); pushSettings(b,{prefix:b.qrPrefix}); });
   const F=['#eid','#erf','#eqr'];
   F.forEach(id=>{ const i=$(id); i.classList.toggle('ffill',!!i.value.trim());
     i.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); sv(0); } }); });
   function sv(nx){
     pushHist();
-    b.qrPrefix=$('#eqp').value.trim();
+    const np=$('#eqp').value.trim(), preCh=np!==qrPre(b);
+    b.qrPrefix=np;
     t.id=$('#eid').value.trim(); t.rfid=$('#erf').value.trim().toUpperCase(); t.qr=qrJoin(b.qrPrefix,$('#eqr').value);
     save();
-    if(nx){ const n=b.trees.find(x=>x.no==t.no+1); if(n){ sel=[n.no]; side.saved={from:t.no,to:n.no}; if(!b.locked) map.panInside([n.lat,n.lng],{padding:[80,80]}); draw(); side(); setTimeout(()=>$('#eid')&&$('#eid').focus(),30); return; } }
+    if(preCh) pushSettings(b,{prefix:np});
+    const up=pushTree(b,t);   /* also to Supabase, so every user has it */
+    if(nx){ const n=b.trees.find(x=>x.no==t.no+1); if(n){ sel=[n.no]; side.saved={from:t.no,to:n.no}; if(!b.locked) map.panInside([n.lat,n.lng],{padding:[80,80]}); draw(); side(); setTimeout(()=>$('#eid')&&$('#eid').focus(),30);
+      up.then(ok=>{ const el=$('.svnote'); if(el&&sel[0]===n.no){ el.textContent=ok?`✓ Tree #${t.no} saved`:`⚠ Tree #${t.no} saved on this device only`; el.classList.toggle('svwarn',!ok); } }); return; } }
     draw(); side();
-    /* show that it was saved: boxes flash green, button says Saved */
-    F.forEach(id=>$(id).classList.add('fsaved')); const btn=$('#sv'); btn.textContent='✓ Saved'; btn.classList.add('svok');
-    setTimeout(()=>{ F.forEach(id=>$(id)&&$(id).classList.remove('fsaved')); if($('#sv')===btn){ btn.textContent='Save'; btn.classList.remove('svok'); } },1600);
+    /* show that it was saved: button says Saving…, then the boxes flash green and it says Saved */
+    const btn=$('#sv'); btn.textContent='Saving…';
+    up.then(ok=>{
+      if($('#sv')!==btn) return;
+      F.forEach(id=>$(id).classList.add(ok?'fsaved':'fwarn')); btn.textContent=ok?'✓ Saved':'⚠ This device only'; btn.classList.add(ok?'svok':'svwarn');
+      setTimeout(()=>{ F.forEach(id=>$(id)&&$(id).classList.remove('fsaved','fwarn')); if($('#sv')===btn){ btn.textContent='Save'; btn.classList.remove('svok','svwarn'); } },ok?1600:4000);
+    });
   }
   $('#sv').onclick=()=>sv(0); $('#sn').onclick=()=>sv(1);
   $('#dt').onclick=()=>{ pushHist(); b.trees=b.trees.filter(x=>x!=t); sel=[]; save(); draw(); side(); };
@@ -1670,6 +1682,7 @@ async function pullTrees(auto){
     });
     if(auto&&!S.blocks.length) newBlock('Block A');
     save(); msg(`Loaded ${all.length} trees from Supabase`+(auto?' (auto)':''));
+    if(typeof syncSettings==='function') syncSettings();
     if(auto&&!$('#ed').classList.contains('on')) dash(); else { load(); dash(); }
   }catch(e){ msg('Load failed: '+e.message); }
 }
@@ -3216,11 +3229,74 @@ function onLiveGw(p){
   else if(g){ const i=GW.findIndex(x=>x.gateway_id===g.gateway_id); if(i>=0) GW[i]=g; else GW.push(g); }
   gwChip(); if($('#dash').classList.contains('on')) liveRefresh();
 }
+/* ============================================================
+   SHARED BLOCK DATA: route lanes, path pattern, QR prefix and tree data
+   are saved to Supabase as soon as they change, and every open dashboard
+   picks up other people's changes live (Realtime), so everyone sees the same.
+   ============================================================ */
+const CLIENT_ID=(()=>{ try{ let v=localStorage.getItem('dmapsClient'); if(!v){ v='c'+Math.random().toString(36).slice(2,10); localStorage.setItem('dmapsClient',v); } return v; }catch(e){ return 'c'+Math.random().toString(36).slice(2,10); } })();
+let _shareWarnAt=0;
+function shareWarn(what){ if(Date.now()-_shareWarnAt<10000) return; _shareWarnAt=Date.now(); toast(`${what} saved on this device only: could not reach Supabase. Other users won't see it until it is saved again.`,'warn',9000); }
+/* settings: change only what is given, so two people editing different lanes don't overwrite each other */
+async function pushSettings(b,{pattern=null,set=null,del=null,prefix=null}={}){
+  try{
+    const r=await fetch(`${SB_URL}/rest/v1/rpc/block_settings_patch`,{method:'POST',headers:{...sbH,'Content-Type':'application/json'},
+      body:JSON.stringify({p_block:b.name,p_by:CLIENT_ID,p_pattern:pattern,p_set:set,p_del:del,p_prefix:prefix})});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return true;
+  }catch(e){ shareWarn('Route / prefix change'); return false; }
+}
+/* one tree's data (position, row, Tree ID, RFID, QR) */
+async function pushTree(b,t){
+  try{
+    const r=await fetch(`${SB_URL}/rest/v1/palm_trees?on_conflict=block_name,tree_no`,{method:'POST',
+      headers:{...sbH,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},
+      body:JSON.stringify([{block_name:b.name,tree_no:t.no,row_no:t.row,pos:t.pos,lat:t.lat,lng:t.lng,tree_id:t.id||null,rfid:t.rfid||null,qr:t.qr||null,updated_at:new Date().toISOString()}])});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return true;
+  }catch(e){ shareWarn(`Tree #${t.no}`); return false; }
+}
+const sameJ=(a,b)=>JSON.stringify(a||{})===JSON.stringify(b||{});
+function applySettings(row){
+  const b=S.blocks.find(x=>x.name===row.block_name); if(!b) return;
+  let ch=false;
+  if((b.pathPattern||'all')!==row.path_pattern){ b.pathPattern=row.path_pattern; ch=true; }
+  if(!sameJ(b.pathToggle,row.path_toggle)){ b.pathToggle=row.path_toggle||{}; ch=true; }
+  if(row.qr_prefix!=null&&b.qrPrefix!==row.qr_prefix){ b.qrPrefix=row.qr_prefix; ch=true; }
+  if(!ch) return;
+  save();
+  if(b===blk()){ $('#pathPat').value=b.pathPattern||'all'; if($('#ed').classList.contains('on')){ draw(); if(!sideBusy()) side(); } }
+}
+function applyTreeRow(r){
+  const b=S.blocks.find(x=>x.name===r.block_name); if(!b||!isFinite(r.lat)||!isFinite(r.lng)) return;
+  let t=b.trees.find(x=>x.no==r.tree_no), ch=false;
+  if(!t){ t={no:r.tree_no,row:r.row_no||1,pos:r.pos||r.tree_no,lat:r.lat,lng:r.lng,id:'',rfid:'',qr:''}; b.trees.push(t); b.rows=Math.max(b.rows||0,t.row); ch=true; }
+  const want={lat:r.lat,lng:r.lng,row:r.row_no??t.row,pos:r.pos??t.pos,id:r.tree_id||'',rfid:r.rfid||'',qr:r.qr||''};
+  Object.entries(want).forEach(([k,v])=>{ if(t[k]!==v&&!(typeof v==='number'&&Math.abs(t[k]-v)<1e-9)){ t[k]=v; ch=true; } });
+  if(!ch) return;
+  save();
+  if(b===blk()&&$('#ed').classList.contains('on')){ draw(); if(!(sel.includes(t.no)&&sideBusy())) side(); }
+}
+/* don't redraw the tree panel under someone who is typing in it */
+const sideBusy=()=>{ const a=document.activeElement; return !!a&&$('#side').contains(a)&&['INPUT','SELECT','TEXTAREA'].includes(a.tagName); };
+async function syncSettings(){
+  try{
+    const r=await fetch(`${SB_URL}/rest/v1/block_settings?select=*`,{headers:sbH}); if(!r.ok) return;
+    const rows=await r.json(), have=new Set(rows.map(x=>x.block_name));
+    rows.forEach(applySettings);
+    /* blocks set up in this browser before sharing existed: share them once */
+    S.blocks.forEach(b=>{ if(have.has(b.name)) return;
+      const t=b.pathToggle||{}; if((b.pathPattern&&b.pathPattern!=='all')||Object.keys(t).length||b.qrPrefix!=null)
+        pushSettings(b,{pattern:b.pathPattern||'all',set:t,prefix:b.qrPrefix!=null?b.qrPrefix:null}); });
+  }catch(e){}
+}
 function startLive(){
   if(!sb) return;
   sb.channel('dashboard-live')
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'harvest_data'},p=>onLiveRow(p.new))
     .on('postgres_changes',{event:'*',schema:'public',table:'gateway_status'},onLiveGw)
+    .on('postgres_changes',{event:'*',schema:'public',table:'block_settings'},p=>{ if(p.new&&p.new.block_name&&p.new.updated_by!==CLIENT_ID) applySettings(p.new); })
+    .on('postgres_changes',{event:'*',schema:'public',table:'palm_trees'},p=>{ if(p.new&&p.new.block_name) applyTreeRow(p.new); })
     .subscribe(st=>{ const was=LIVE; LIVE=st==='SUBSCRIBED'; if(was!==LIVE) gwChip(); });
 }
 
@@ -3229,9 +3305,9 @@ function startData(){
   if(STARTED) return; STARTED=true;
   dash();
   if(!S.blocks.some(b=>b.trees.length)) pullTrees(true);   /* new/empty browser: pull the tree layout */
-  syncSupabase(); startLive();
+  syncSupabase(); syncSettings(); startLive();
   /* full re-sync every 30 s, or every 2 min while live updates are connected */
-  let tick=0; setInterval(()=>{ tick++; if(!LIVE||tick%4===0) syncSupabase(); },30000);
+  let tick=0; setInterval(()=>{ tick++; if(!LIVE||tick%4===0){ syncSupabase(); syncSettings(); } },30000);
   /* gateway Online/Offline depends on time passing, so re-check every 30 s when live */
   setInterval(()=>{ if(!LIVE) return; if($('#dash').classList.contains('on')) dash(); else gwChip(); },30000);
   /* Signal Test keeps its own fast refresh while a test runs */

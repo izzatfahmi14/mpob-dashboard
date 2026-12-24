@@ -63,3 +63,12 @@ create policy "dev update staff" on public.devices for update to authenticated u
 create policy "dev delete staff" on public.devices for delete to authenticated using ((select public.is_staff()));
 
 -- gateway_status: unchanged (gateway heartbeat upsert needs anon select/insert/update).
+
+-- block_settings (shared route lanes / path pattern / QR prefix, added 24 Dec 2026)
+-- block_settings_patch() is SECURITY INVOKER, so these policies apply to it too.
+drop policy if exists "bs read" on public.block_settings;
+drop policy if exists "bs insert" on public.block_settings;
+drop policy if exists "bs update" on public.block_settings;
+create policy "bs read staff"   on public.block_settings for select to authenticated using ((select public.is_staff()));
+create policy "bs insert staff" on public.block_settings for insert to authenticated with check ((select public.is_staff()));
+create policy "bs update staff" on public.block_settings for update to authenticated using ((select public.is_staff())) with check ((select public.is_staff()));
